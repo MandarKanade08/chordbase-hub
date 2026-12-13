@@ -13,7 +13,8 @@ const chordsColumn = 'md:w-[7.25rem] md:justify-end';
 
 /**
  * One song in a list (Songbook, Home). The row opens the song; beside it sit the things people
- * reach for most without opening it: the chords (or a search for them), the lyrics once someone
+ * reach for most without opening it: the band's own chord sheet when the song has one, otherwise
+ * the chords elsewhere (or a search for them), the lyrics once someone
  * saved a link, a recording to listen to, and whatever the page adds through `children` (for
  * example "add to the next event"). How often the song was played is part of the row text.
  */
@@ -77,7 +78,19 @@ export function SongRow({
       </Link>
 
       <div className="flex shrink-0 items-center">
-        {song.chordUrl ? (
+        {song.hasSheet ? (
+          // The band's own sheet is what it plays from (BR-18.6): it takes the place of the chords
+          // link, which stays on the song's page.
+          <Link
+            href={`/songs/${song.id}/sheet`}
+            title="Open the chord sheet"
+            className={`${action} ${chordsColumn} font-medium text-foreground`}
+          >
+            <Guitar aria-hidden className="size-[1.125rem] md:hidden" />
+            <span className="max-md:sr-only">Sheet</span>
+            <span className="sr-only"> for {song.title}</span>
+          </Link>
+        ) : song.chordUrl ? (
           <a
             href={song.chordUrl}
             target="_blank"
