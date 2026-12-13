@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { ACCOUNT_LINKS, ADD_ACTIONS, NAV_ITEMS, accountLinks, isActive } from './nav-items';
+
+describe('navigation definition (spec 03)', () => {
+  it('has exactly Home, Songbook and Events', () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Home', 'Songbook', 'Events']);
+  });
+
+  it('has no Suggestions or Rehearsal entries (ADR-0016)', () => {
+    const all = JSON.stringify([NAV_ITEMS, ADD_ACTIONS]).toLowerCase();
+    expect(all).not.toContain('suggest');
+    expect(all).not.toContain('rehears');
+  });
+
+  it('offers the two quick actions: add a song and create an event', () => {
+    expect(ADD_ACTIONS.map((a) => a.href)).toEqual(['/songs/new', '/events/new']);
+  });
+});
+
+describe('isActive', () => {
+  it('matches the route itself and nested routes only', () => {
+    expect(isActive('/songs', '/songs')).toBe(true);
+    expect(isActive('/songs/new', '/songs')).toBe(true);
+    expect(isActive('/songs-archive', '/songs')).toBe(false);
+    expect(isActive('/events', '/songs')).toBe(false);
+  });
+});
+
+describe('account links (spec 03)', () => {
+  it('offers Members and Profile outside the primary navigation', () => {
+    expect(ACCOUNT_LINKS.map((l) => l.href)).toEqual(['/members', '/profile', '/help']);
+    expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/members');
+  });
+});
+
+describe('admin links', () => {
+  it('shows Settings to admins only', () => {
+    expect(accountLinks(true).map((l) => l.label)).toEqual([
+      'Members',
+      'Profile',
+      'Help',
+      'Settings',
+    ]);
+    expect(accountLinks(false)).toEqual(ACCOUNT_LINKS);
+  });
+});

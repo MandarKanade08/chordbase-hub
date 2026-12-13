@@ -1,0 +1,175 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 13 December 2026
+
+### Changed (after the usability review, 2026-12-13)
+- **Guides for a Mac.** The development, deployment and publishing guides give the Mac form of every command that differs from PowerShell, and say what stays behind when the project moves to another machine. The Mac forms have not been run on a Mac yet.
+- **Chords stay in reach while recording.** The Record view of an event now shows each song's Sheet, Chords and Lyrics links, as the Plan view does. An event opens in Record once its start time has passed, which is when the band is playing.
+- **Transpose in the play view** (BR-18.10): move every chord of a sheet up or down by semitones; chords stay above their words and the key shown moves with them. Remembered per song on the device; the saved sheet is not changed.
+- **Step through the setlist while playing** (BR-18.9). A sheet opened from a setlist row shows its place ("3 of 8") with previous and next (also the left and right arrow keys), and closes back to the event. A song without a sheet keeps its place and offers its chords link.
+- **Events have three statuses: Upcoming, Done, Cancelled** ([ADR-0023](docs/adr/0023-three-event-statuses.md)). "Confirmed" is removed; migration `0008` turns stored `confirmed` events into upcoming ones. A backup exported earlier that contains a `confirmed` event is refused on restore.
+
+### Added (help on the site)
+- **Help page** at `/help` (BR-02.8): the member guide, shown on the site from the same file as in the repository, with a list of sections to jump to. Open to everyone, signed in or not; linked from the sign-in page, the sidebar and the account menu. Rendered by the project's own small Markdown reader (no library added), as text and elements only.
+- The example sentences in the brainstorm and the specs no longer use real first names.
+
+### Fixed (review before the first release, 2026-12-13)
+- **After a restore, members other than the admin could never set a password**: the reset link failed with "Account not found" because a restored member has no stored password yet. The reset now creates it.
+- **Removing a song from a setlist** read the song before taking the event's lock, so two people editing at once could delete a song that had just been recorded as played, or leave a gap in the order. It now works on what it sees under the lock.
+- **The edit form could wipe a link saved elsewhere on the page**: after one save it kept re-posting the old field values. It now shows what the server holds after every save.
+- **Pressing Enter on the "already have it?" prompt added the duplicate.** "Add anyway" is now only ever a deliberate press.
+- A failed sign-in answers identically whether the account is unknown, deactivated or the password is wrong (one answer carried an extra empty field). A second sign-in limit per account (30 in 15 minutes) holds even where a visitor could forge their address; the address is now taken from headers the hosting platform sets.
+- Tidying a pasted chord sheet took over a second on 60,000 characters of padding; it is linear now.
+- A cancelled event's setlist is really frozen (change, reorder and remove are refused), and an archived event's status cannot be changed until it is restored.
+- Times typed in a zone west of UTC on the night clocks change were stored an hour early; skipped times now move forward and repeated times take the later one, in every zone.
+- Restore checks the file like any other input (links must be `http(s)`, keys and the time zone valid). The export reads all tables as of one moment, so it cannot contain a setlist entry whose song is missing.
+- Deactivating a member revokes the unused invitations and reset links that member created. Two invitations created at the same instant can no longer exceed the member limit. Two people choosing the same login ID at the same instant get the normal "already taken" message.
+- Smaller: play-view controls work when the browser blocks storage; "Searching online…" no longer sticks; a page number past the end goes back to page 1; `https:example.com` is refused as a link; titles made only of punctuation are checked for duplicates; the last key of a song played twice in one event is the same on the list and on the song page; the sheet editor counts length as the server does; a NUL character in a field no longer causes an error.
+
+### Changed (hardening for a hosted deployment)
+- **`APP_URL` is required in production** (the app refuses to start without it) and **`SETUP_TOKEN` is required for `/setup`** there: without it the page says *Setup is locked*. Local development is unchanged.
+- `npm run db:seed` (demo data) refuses to run while `DATABASE_URL` is set, so demo members cannot land in a real database.
+- `engines.node` is `>=22.13.0 <23`: production runs the Node version CI tests.
+- Pipeline: the deploy step no longer sends git author information to Vercel. Renovate: one option of uncertain validity removed.
+- The usage guide is now a **member guide** written for bandmates, and the publishing and deployment guides were corrected against the code.
+
+### Added (chord sheets, stage 1)
+- **Chord sheets** ([FR-18](docs/spec/01-functional-requirements.md#fr-18-chord-sheets--mvp-stage-1), [ADR-0022](docs/adr/0022-in-app-chord-sheets.md)): a song can hold its chords as plain text typed or pasted into the app, with optional key, capo, tempo and a note above. `# Name` starts a part of a medley, `[Chorus]` labels a section, chord-only lines are shown stronger. One sheet per song; any member can edit; visible to the band only.
+- **Editor** with a live preview, and a **play view** without the app frame: auto-scroll at ten speeds (also the Space key), eight text sizes, back to top, screen kept awake while scrolling. Speed per song and text size are remembered on the device.
+- **Chord sheet** button on the song page and **Sheet** on setlist rows.
+- No library was added: the parser, renderer and scroll are the project's own code on standard browser features.
+- **Migration `0007`** adds the table `song_sheets` (additive; safe with the previous release). **Export format version 3** includes chord sheets, so keep export files private; `db:restore` still reads versions 1 and 2.
+
+### Added (starter songbook)
+- **Starter songbook** (BR-03.12): 65 songs from the band's jam and party lists, each once, with chords links, keys and playing notes; medleys are one entry each, tagged `medley`. An admin adds it under **Settings → Starter songbook**; `npm run db:seed:songs` does the same for every band in a database (production included). Songs a band already has are skipped; repeating it adds nothing. New operation `songs.addStarter` (admin). No migration.
+
+### Changed (sign-in, profiles, Songbook: owner requests of 2026-12-13)
+- **Sign in with a login ID** such as `john.doe`; the **email is now optional** ([ADR-0020](docs/adr/0020-login-id-and-optional-email.md), BR-01.8). One field takes either. Setup and joining ask for a login ID; the profile has *Sign-in details* to change it and to add or remove the email. Existing members got a login ID from their email (the part before the "@") and keep signing in with either.
+- **Member profile**: a picture chosen from twelve built-in pixel drawings (guitar, bass, drums, microphone, keys, …) or initials, **instruments** and a short **bio**, shown on the Members page (BR-02.7). Admins also see each member's login ID there.
+- **Song status removed** ([ADR-0021](docs/adr/0021-remove-song-status.md)): no New / Learning / Ready, no status tabs, no event readiness count. Rows show how often and when a song was played. Home's *Learning* list is now *Recently added*.
+- **Find chords** searches Ultimate Guitar for the **song name only**, chords only; the song page adds a second search with the first-named artist for common titles (BR-03.9). Before, the whole artist text was included, which found wrong songs or nothing.
+- **Quick add**: paste the address of an Ultimate Guitar song page on *Add song*; name and artist are read from the address itself (nothing is fetched) and prefill the form (BR-03.10).
+- **Lyrics link** on every song beside the chords link, with **Find lyrics** (a web search) while none is saved (BR-03.11). Chords and lyrics links are saved from the song page one at a time.
+- **Migrations `0005` and `0006`.** `0005` adds login IDs (filled for existing members), profile fields and the lyrics link. `0006` **deletes the stored song status**. They are *not* compatible with the previous release (it reads the removed column), so apply them together with this release; take an export first if the old status values matter. Run `npm run db:migrate` on a local database (stop the dev server first).
+- **Export format version 2** (login ID, optional email, profile; no song status; lyrics link). `db:restore` still reads version 1 files and prints the login ID to sign in with.
+
+### Added (ready for GitHub: CI/CD and dependency automation)
+- **Pipeline** (`.github/workflows/ci.yml`, [ADR-0019](docs/adr/0019-ci-cd-and-dependency-automation.md)): on every pull request the gates of `npm run verify`, a smoke test of the production build against a real PostgreSQL, and a dependency audit with signature verification. On `main`, after those pass: migrations on the production database, deployment to Vercel, health check of the live site. Deployment stays off until the owner sets the repository variable `DEPLOY_ENABLED`.
+- **Renovate** (`renovate.json`): weekly dependency pull requests; minor and patch updates of stable packages merge by themselves when the checks pass. Every npm release waits seven days first; majors, 0.x minors, `better-auth` and lock file maintenance wait for a person. Amends ADR-0018 ("not auto-updating").
+- `vercel.json` switches off Vercel's own Git deployments so the pipeline is the only way to production. `.gitattributes` keeps line endings identical on Windows and CI.
+- [Publishing guide](docs/guides/publishing.md): zip, first commit, repository settings, Vercel and Neon, Renovate, day-to-day flow, what to do when a job fails. `SECURITY.md` and a pull request template.
+- **Operations change:** with the pipeline on, migrations are applied by the deploy job, not by hand. No application code, schema or behaviour changed; no migration.
+
+### Changed (moving through songs)
+- Song page: **previous / next** through the list the song was opened from (a Songbook page with its filters, an event's setlist, Home), with *n of m*, the left and right arrow keys, and a back link to that exact list. Remembered per browser tab (`components/layout/trail.tsx`); nothing is stored on the server.
+- Song rows (Songbook, Home) now carry **Chords** / **Find chords**, a listen link, and on the Songbook a one-tap **add to the next event** (a tick when the song is already in that setlist). The Songbook list query returns the three song links for this; no migration.
+- Phones: the **+** button is docked at the end of the bottom bar instead of floating over the list, where it covered row controls.
+- `/` focuses the Songbook search.
+
+### Fixed (development)
+- Editing a service file while `npm run dev` runs no longer breaks every page with "Operation already registered": in development a repeated registration replaces the old one. Tests and production still refuse duplicates.
+
+### Added (chords, demo data)
+- **Find chords**: a song without a chords link gets a link to a search for it on Ultimate Guitar (song page and every setlist row), and the song page has a one-field **Chords link** form to save the page that was found. A plain link built in `src/lib/music/chords.ts`; the app fetches nothing from that site (ADR-0009).
+- `npm run db:seed`: demo members, songs, events, votes and play history for a local look at the app (see the development guide). Dummy sign-ins go to `.data/demo-accounts.json`.
+
+### Fixed (online song search)
+- A contact that is an address of the computer itself (`http://localhost…`, `127.0.0.1`) is now refused with an explanation instead of being accepted as a way to reach the owner (ADR-0017).
+- Documented why online search is unavailable on networks that inspect HTTPS (the app keeps working without it); no code change and no certificate trust is added.
+
+### Changed (UI pass: a quieter, more usable interface)
+- New visual language ([spec 03](docs/spec/03-screens-and-ux.md#visual-language)): one ink colour, hairline lists instead of boxed cards, status as a coloured dot plus its name, small section labels, light and dark. No behaviour, data or operation changed; no migration.
+- Frame: the **band name** is always shown; on desktop a slim header carries a **Next: …** chip to the next event and the **New** button (both were in the spec, not built). The "+" and account menus now close on Escape, on an outside click and after choosing an item (they used to stay open over the next page).
+- Event page: the setlist comes first and a row is about a third of its former height (votes, links, reorder and one button for key / notes / remove on a single line; two on a phone). **Add song** opens the search under the list and stays open for the next song. Plan / Record are tabs.
+- Record mode: one tap on Planned / Played / Skipped saves; key played and notes appear once a song is played or skipped.
+- Votes: thumbs-up / thumbs-down buttons show the totals and your choice; a chip per member shows theirs.
+- Song page: status is a segmented control (it was shown twice plus "Mark …" buttons), a facts strip (key, times played, last played, added by), "Add to an event" on one line.
+- Songbook: filters apply as soon as they change (no **Apply**), with a count of filters in use; rows show key and status at the right and keep the play history readable on a phone. Events list leads with the date.
+- Asking first (spec 03, principle 3): archive, deactivate, revoke a link, remove from a setlist and "complete and skip remaining songs" now confirm in place; they used to act at once.
+- Forms mark optional fields; add-song keeps everything but title and artist behind **More details**.
+- Loading skeleton, a not-found page inside the app frame and a retry screen for unexpected errors.
+
+### Changed (ADR conformance)
+- Lint: the framework-free rule of ADR-0007 now also covers `setlist.ts`, `performance.ts`, `plays.ts`, `stats.ts`, `online-search.ts`, `ops.ts` and `schema.ts`; a new rule keeps Server Actions away from the database layer and UI components (ADR-0015 confirmation, which was missing).
+- ADR-0013 gained implementation notes, including the open deviation that `@dnd-kit` is not used.
+
+### Added (M6 Home, settings, export)
+- Home: next event with readiness and **Open setlist**, *Needs wrap-up* for past events not yet completed, *Learning* (up to 8), *Recently played* (last 8), quick actions; empty states for a new band.
+- Settings (admin): band name, time zone and member limit; archived songs and events with **Restore**; **Export** as JSON (everything, versioned, no passwords or tokens) and CSV (Songbook, performances; spreadsheet formulas neutralised).
+- `npm run db:restore -- export.json`: loads an export into an empty database (all ids kept, one transaction, refuses a non-empty database); the first admin's password comes from `RESTORE_ADMIN_PASSWORD`, other members get reset links.
+- Activity log now also records votes, setlist edits and reorders, member joins/role changes/deactivation, band settings and export downloads.
+- No migration in this milestone.
+
+### Changed (M6)
+- ADR-0016: vote changes are now written to the activity log (reverses the M4 note).
+- Export includes member emails and the active flag (BR-12.1) so a restore can sign people in again.
+
+### Added (M5 performance and history)
+- Record mode on every event (default once its date has passed): per song Planned / Played / Skipped, key played (starts as the planned key; both are kept) and performance notes; corrections any time. "Add a song that wasn't planned" adds an impromptu song as played, flagged *Not planned*.
+- Song page: play history with times played, last played date and key, keys used, longest gap and a newest-first list linking to each event. Everything is derived, nothing stored; cancelled events never count.
+- Songbook: rows show times played and last play; filters *Not played in 30 / 90 / 180 days* and *Never played*; sorts *Most played* and *Least recently played*.
+- "Played before" on setlists now ignores cancelled events.
+- No migration in this milestone.
+
+### Changed (M5)
+- Test runner hook timeout raised to 60 s; the coverage gate now also covers the setlist, performance, plays and stats modules.
+
+### Added (M4 events, setlists and votes)
+- Events (rehearsal, jam, gig, private, other) with date in the band time zone, venue, description and status Planning → Confirmed → Completed / Cancelled; Upcoming and Past lists with paging, readiness (for example "8/12 ready") and empty states; admin archive and restore.
+- Setlists: add songs from the Songbook, online results or by hand (a new song and its setlist entry are created together), insert at a position, reorder by drag-and-drop or ▲▼ buttons, planned key (defaults to the song's preferred key) and notes, remove while still planned, "played before" / "new to stage", and Chords / YouTube / Spotify buttons on each row. "Add to an event" on the song page.
+- Votes: each member sets, changes or clears their own Interested / Not interested on a planned song; everyone sees every active member's vote and totals. Informational only; closed once the event is completed or cancelled or the song is played or skipped.
+- Completing an event can mark the remaining planned songs as skipped.
+- Migration `0004_events_setlists_votes` (events, setlist_items, setlist_item_votes). **Run `npm run db:migrate` after updating.**
+
+### Added (M3 online song search)
+- Unified add-song screen: Songbook matches first, MusicBrainz results after, "Add manually" always available; picking a result only prefills the form (nothing saved until confirmed) and keeps the MusicBrainz id as a reference.
+- Server-side MusicBrainz adapter behind the `SongMetadataProvider` interface: identifying User-Agent, 1 request per second, 3 s timeout, one retry, 60 s circuit breaker, 10 searches per member per minute, 7-day database cache, up to 8 collapsed results, "In Songbook" labelling.
+- MusicBrainz contact from `MUSICBRAINZ_CONTACT` or, when unset, entered by an admin on the new **Settings** page; online search stays off (with a clear message) until a real contact exists. Placeholder values are ignored. New optional `MUSICBRAINZ_BASE_URL` for a mirror.
+- The first-run time zone is pre-filled from the browser (Q-3 default).
+- Migration `0003_metadata_cache_and_settings` (metadata_cache, app_settings). **Run `npm run db:migrate` after updating.**
+- No live MusicBrainz call was made during development; see ADR-0017 for the supervised check still to do.
+
+### Added (M2 Songbook)
+- Songbook: add (title only is enough), edit, status New → Learning → Ready, admin archive and restore, search by title or artist (case- and accent-insensitive, multi-word), filters by status, genre and tag, sorting, paging, empty states.
+- Duplicate guard: likely duplicates (including archived songs and "(Live)" / "- remastered" variants) are shown before adding, with *Use existing* or *Add anyway*.
+- Link validation (http/https only), preferred key list, up to 10 tags.
+- Activity recording for song changes in the same transaction (FR-13 groundwork); the feed UI stays Phase 2.
+- Migration `0002_songs_and_activity` (songs, activity_events). **Run `npm run db:migrate` after updating.**
+- The authorisation matrix test now covers every operation of every feature.
+
+### Changed (M2)
+- Song lists use offset paging and the sorts *Recently added* and *Title*; play-history filters and sorts move to M5.
+
+### Added (M1 auth and members)
+- First-run `/setup` (optional `SETUP_TOKEN`), email + password sign-in with 30-day sliding sessions, sign-out, `/no-access` for deactivated members, redirect back to the requested page after sign-in.
+- Admin-issued single-use invite and password-reset links (7 days, token hash only, shown once, revocable); member list, promote/demote, deactivate/reactivate (ends sessions, keeps records), last-admin and member-limit rules; profile (name, password).
+- Database-backed throttling (`rate_limits`): sign-in per account + client, link redemption per client.
+- Authorisation: `lib/authz`, per-operation role registry and a matrix test over every operation; request guards and a Next.js proxy for optimistic redirects.
+- Migration `0001_auth_and_members` (user, session, account, verification, rate_limits, band_members, invitations). **Run `npm run db:migrate` after updating.**
+- `BETTER_AUTH_SECRET` is now required in production (32+ characters).
+
+### Security
+- Dependency vetting (ADR-0018): `.npmrc` with `ignore-scripts`, `npm run deps:check` lockfile gate in `verify`, nested vulnerable `esbuild` pinned via `overrides`; `npm audit` reports 0 vulnerabilities; Node requirement raised to 22.13+ (a dependency requires it).
+
+### Added (M0 scaffold)
+- Next.js 16 + React 19 + TypeScript (strict) app with Tailwind v4 and a shadcn/ui-style base; navigation shell (Home · Songbook · Events) with mobile bottom bar, desktop sidebar and "+" quick actions; placeholder pages with empty states.
+- PostgreSQL via Drizzle ORM: first schema (`bands`) and migration `0000_init_bands`; standard `pg` driver for production, embedded PGlite for development and tests; `npm run db:generate` / `db:migrate`.
+- Validated server environment (`src/config/env.ts`) incl. `MUSIC_SEARCH_PROVIDER`, `MUSICBRAINZ_CONTACT`, `ALLOW_EMBEDDED_DB`.
+- Shared foundations: `ActionResult`/`DomainError`, injectable `Clock`, operation registry, `/api/health`.
+- Tooling: ESLint with architecture import rules (ADR-0007), Prettier, Vitest + PGlite test harness with a 90 % coverage gate, Markdown link/anchor checker, `npm run verify`.
+- Security headers (framing, referrer, permissions, base CSP directives).
+
+### Changed (spec v0.3)
+- Product and repository named **ChordBase Hub** (`chordbase-hub`).
+- Removed the central Suggestions section, suggestion statuses and comments. Votes now live **only on songs in an event setlist**, are chosen by members there, and are **view only** (ADR-0016). FR-05 withdrawn.
+- Removed the rehearsal view (FR-11 withdrawn); chord/video links and notes appear on every setlist row.
+- MusicBrainz song search moved from Phase 2 into the **MVP** as milestone M3 (FR-14, ADR-0017); added `metadata_cache`, `external_source/external_id`, NFR-21 and provider tests.
+- Navigation reduced to Home · Songbook · Events.
+
+### Added
+- Specification v0.2: overview/scope, functional and non-functional requirements, screens and UX, data model, operation contracts, test strategy, roadmap and traceability (`docs/spec/`).
+- Architecture decision records ADR-0001…0015 in MADR format (`docs/adr/`).
+- Technical design and guides: deployment, usage, development, adding a feature (`docs/`).
+- Repository standards: `README.md`, `CONTRIBUTING.md`, `.editorconfig`, `.gitignore`, `.env.example`.

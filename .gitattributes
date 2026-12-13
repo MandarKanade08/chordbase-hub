@@ -1,0 +1,7 @@
+# Store and check out text with LF on every platform, so Prettier and the docs check
+# see the same bytes on Windows as CI does on Linux.
+* text=auto eol=lf
+
+# Generated files: collapsed by default in GitHub diffs (still reviewable; see ADR-0018).
+package-lock.json linguist-generated=true
+drizzle/meta/** linguist-generated=true

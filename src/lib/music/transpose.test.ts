@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { parseSheet } from './sheet';
+import {
+  spellingForKey,
+  transposeChord,
+  transposeChordLine,
+  transposeKey,
+  transposeSheet,
+} from './transpose';
+
+describe('transposeKey', () => {
+  it('moves major and minor keys and spells them as the key picker does', () => {
+    expect(transposeKey('G', 2)).toBe('A');
+    expect(transposeKey('Em', 3)).toBe('Gm');
+    expect(transposeKey('A', 1)).toBe('Bb');
+    expect(transposeKey('C', -1)).toBe('B');
+    expect(transposeKey('Bb', 12)).toBe('Bb');
+  });
+
+  it('leaves free-text keys alone', () => {
+    expect(transposeKey('D dorian', 2)).toBe('D dorian');
+  });
+});
+
+describe('spellingForKey', () => {
+  it('uses flats in flat keys, sharps in sharp keys and the mix in C and A minor', () => {
+    expect(['F', 'Bb', 'Eb', 'Ab', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm'].map(spellingForKey)).toEqual(
+      Array(9).fill('flat'),
+    );
+    expect(['G', 'D', 'A', 'E', 'B', 'F#', 'Em', 'Bm', 'F#m', 'C#m'].map(spellingForKey)).toEqual(
+      Array(10).fill('sharp'),
+    );
+    expect(['C', 'Am'].map(spellingForKey)).toEqual(['mixed', 'mixed']);
+  });
+});
+
+describe('transposeChord', () => {
+  it('moves the root and the bass and keeps the rest', () => {
+    expect(transposeChord('Am7', 2, 'sharp')).toBe('Bm7');
+    expect(transposeChord('G/B', 2, 'sharp')).toBe('A/C#');
+    expect(transposeChord('C#m7b5', 1, 'sharp')).toBe('Dm7b5');
+    expect(transposeChord('E7#9', -2, 'sharp')).toBe('D7#9');
+    expect(transposeChord('Fmaj7', 3, 'flat')).toBe('Abmaj7');
+    expect(transposeChord('Bsus4', 1, 'mixed')).toBe('Csus4');
+  });
+
+  it('spells for the key, or keeps the chord own accidental when there is no key', () => {
+    expect(transposeChord('A', 1, 'flat')).toBe('Bb');
+    expect(transposeChord('A', 1, 'sharp')).toBe('A#');
+    expect(transposeChord('Eb', 2, null)).toBe('F');
+    expect(transposeChord('Eb', 3, null)).toBe('Gb');
+    expect(transposeChord('F#', 2, null)).toBe('G#');
+    expect(transposeChord('G', 1, null)).toBe('Ab');
+  });
+
+  it('leaves anything that is not a chord as it is', () => {
+    expect(transposeChord('x2', 2, 'sharp')).toBe('x2');
+    expect(transposeChord('|', 2, 'sharp')).toBe('|');
+    expect(transposeChord('N.C.', 2, 'sharp')).toBe('N.C.');
+  });
+});
+
+describe('transposeChordLine', () => {
+  it('keeps every chord in its column when a name gets longer or shorter', () => {
+    //                          0    5    10
+    expect(transposeChordLine('C    F    G', 1, 'sharp')).toBe('C#   F#   G#');
+    expect(transposeChordLine('C#   F#   G#', -1, 'sharp')).toBe('C    F    G');
+    expect(transposeChordLine('  Am      G/B', 2, 'sharp')).toBe('  Bm      A/C#');
+  });
+
+  it('never runs two chords together when there is no space to give', () => {
+    expect(transposeChordLine('C F G', 1, 'sharp')).toBe('C# F# G#');
+  });
+
+  it('moves chords between bars, brackets and commas and leaves the marks', () => {
+    expect(transposeChordLine('| Am | G  | x2', 2, 'sharp')).toBe('| Bm | A  | x2');
+    expect(transposeChordLine('[Am]', 3, 'flat')).toBe('[Cm]');
+    expect(transposeChordLine('(D), (A)', 2, 'sharp')).toBe('(E), (B)');
+  });
+});
+
+describe('transposeSheet', () => {
+  const lines = parseSheet('[Verse]\nG       Em\nwords stay Am here\nC   D');
+
+  it('moves only the chord lines, spelled for the key the sheet lands in', () => {
+    expect(transposeSheet(lines, 1, 'G').map((l) => ('text' in l ? l.text : ''))).toEqual([
+      'Verse',
+      'Ab      Fm',
+      'words stay Am here',
+      'Db  Eb',
+    ]);
+  });
+
+  it('returns the same lines for no shift, and for a full octave', () => {
+    expect(transposeSheet(lines, 0, 'G')).toBe(lines);
+    expect(transposeSheet(lines, 12, 'G')).toBe(lines);
+  });
+
+  it('goes there and back to the sheet as written', () => {
+    const there = transposeSheet(lines, 5, 'G');
+    expect(transposeSheet(there, -5, 'C')).toEqual(lines);
+  });
+});

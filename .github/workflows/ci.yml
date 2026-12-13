@@ -1,0 +1,296 @@
+# CI/CD for trunk-based development (docs/adr/0019-ci-cd-and-dependency-automation.md).
+#
+#   pull request / merge queue -> verify + smoke + supply-chain -> "CI OK" (the one required check)
+#   push to main               -> the same checks, then migrate the database and deploy to Vercel
+#
+# Setup steps (secrets, variables, branch rules): docs/guides/publishing.md
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: every job only reads the repository. Nothing here writes to GitHub.
+permissions:
+  contents: read
+
+# A newer commit on a pull request cancels the older run. A run on main is never cancelled once
+# it has started, so production deploys happen one at a time. GitHub keeps one waiting run per
+# group: if several commits land while a deploy is running, only the newest of them runs next,
+# which deploys everything.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Project policy: no telemetry (ADR-0018).
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  verify:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # .npmrc sets ignore-scripts=true, so no dependency install script runs here either.
+      - name: Install dependencies
+        run: npm ci
+
+      # The same gates, in the same order, as `npm run verify`; one step each so a failure
+      # names itself.
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test with coverage gate
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Check documentation links
+        run: npm run docs:check
+
+      - name: Check lockfile policy
+        run: npm run deps:check
+
+  smoke:
+    name: Production build on PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Throwaway credentials for a database that lives only for this job.
+          POSTGRES_USER: chordbase
+          POSTGRES_PASSWORD: chordbase
+          POSTGRES_DB: chordbase
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username chordbase"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://chordbase:chordbase@localhost:5432/chordbase
+      APP_URL: http://localhost:3000
+      # Tests and CI never call MusicBrainz.
+      MUSIC_SEARCH_PROVIDER: none
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply migrations to an empty database
+        run: npm run db:migrate
+
+      - name: Apply migrations again (must change nothing)
+        run: npm run db:migrate
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the production server and check it
+        run: |
+          set -euo pipefail
+          # A fresh signing secret for this run only; production refuses to start without one.
+          BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
+          export BETTER_AUTH_SECRET
+          npm start > server.log 2>&1 &
+
+          healthy=''
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 5 --output health.json http://localhost:3000/api/health; then
+              healthy=yes
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "$healthy" ]; then
+            echo '::error::The server did not answer /api/health with 200 within 60 seconds.'
+            exit 1
+          fi
+
+          cat health.json
+          echo
+          grep --quiet '"db":"ok"' health.json
+
+          # A server-rendered page that reads the database must render too.
+          curl --fail --silent --show-error --location --max-time 30 --output /dev/null \
+            http://localhost:3000/login
+
+      - name: Show the server log
+        if: failure()
+        run: cat server.log || true
+
+  supply-chain:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Every installed package must carry a valid registry signature.
+      - name: Verify registry signatures
+        run: npm audit signatures
+
+      # Production dependencies; fails on high or critical advisories (.npmrc audit-level).
+      - name: Audit for known vulnerabilities
+        run: npm run audit
+
+  # The single status check that branch rules require. It passes only when every job above
+  # passed, so jobs can be added or renamed without touching the repository settings.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [verify, smoke, supply-chain]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo '::error::At least one CI job did not succeed.'
+              exit 1
+            fi
+          done
+
+  # Continuous deployment: every green commit on main goes to production.
+  # Off until the repository variable DEPLOY_ENABLED is "true" (docs/guides/publishing.md).
+  deploy:
+    name: Deploy to production
+    needs: [ci-ok]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    env:
+      # renovate: datasource=npm depName=vercel
+      VERCEL_CLI_VERSION: 69.1.0
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check the deployment settings
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          missing=''
+          for name in DATABASE_URL VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID APP_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing deployment settings:$missing (see docs/guides/publishing.md)."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Migrations go first and are backwards compatible with the running release by policy
+      # (docs/guides/deployment.md), so a failed deploy leaves the old release working.
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:migrate
+
+      # The Vercel CLI attaches the commit's author to the deployment, and a Hobby account can
+      # refuse a deployment whose author is someone else, such as Renovate. Without the git folder
+      # the deployment is simply made by the owner of the token.
+      - name: Detach from git
+        run: rm -rf .git
+
+      # Vercel builds from the uploaded source with the environment variables stored in the
+      # Vercel project; no production secret other than the token is used here.
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Check the live site
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          url="${APP_URL%/}/api/health"
+          for attempt in $(seq 1 20); do
+            body="$(curl --fail --silent --max-time 15 "$url" || true)"
+            if printf '%s' "$body" | grep --quiet '"db":"ok"'; then
+              echo "Healthy: $body"
+              exit 0
+            fi
+            echo "Attempt $attempt: not healthy yet."
+            sleep 6
+          done
+          echo "::error::$url did not report a healthy database. Roll back in Vercel if needed."
+          exit 1

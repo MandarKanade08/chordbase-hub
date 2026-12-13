@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# build output
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# environment (never commit secrets; .env.example is the template)
+.env
+.env.*
+!.env.example
+
+# local database (PGlite dev data)
+.data/
+*.pglite
+
+# tests
+playwright-report/
+test-results/
+blob-report/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# vercel
+.vercel/
+
+# local assistant tooling
+.claude/settings.local.json
+
+# throwaway UI sandbox copy
+.sandbox-ui/

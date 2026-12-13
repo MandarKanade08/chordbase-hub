@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Automated dependency updates (docs/adr/0019-ci-cd-and-dependency-automation.md).",
+    "Non-major updates merge by themselves once the required check CI OK is green; the merge to main then deploys."
+  ],
+  "extends": [
+    "config:best-practices",
+    ":semanticCommits",
+    "schedule:weekly",
+    "customManagers:githubActionsVersions"
+  ],
+  "labels": ["dependencies"],
+  "automergeStrategy": "squash",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "schedule": ["* 0-3 1 * *"]
+  },
+  "packageRules": [
+    {
+      "description": "Hold every npm release for 7 days before proposing it (ADR-0018: most hijacked releases are found and removed within days).",
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Stable packages (1.0 and above): merge minor and patch updates automatically.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true
+    },
+    {
+      "description": "0.x packages may break on a minor release: merge only patch updates automatically.",
+      "matchUpdateTypes": ["patch"],
+      "matchCurrentVersion": "/^0/",
+      "automerge": true
+    },
+    {
+      "description": "Pins and digest refreshes change no version: merge automatically.",
+      "matchUpdateTypes": ["pin", "pinDigest", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "The auth library guards every sign-in and a release may need a database migration: a person reviews every update.",
+      "matchPackageNames": ["better-auth"],
+      "automerge": false
+    },
+    {
+      "description": "The supported Node.js range in package.json is changed by hand, together with .nvmrc.",
+      "matchDepTypes": ["engines"],
+      "enabled": false
+    }
+  ]
+}

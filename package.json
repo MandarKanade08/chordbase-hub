@@ -1,0 +1,65 @@
+{
+  "name": "chordbase-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ChordBase Hub: a shared workspace for a band - songbook, setlists and play history.",
+  "engines": {
+    "node": ">=22.13.0 <23"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "docs:check": "node scripts/check-docs.mjs",
+    "deps:check": "node scripts/check-deps.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:restore": "tsx scripts/restore.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:seed:songs": "tsx scripts/seed-songs.ts",
+    "audit": "npm audit --omit=dev",
+    "verify": "npm run lint && npm run typecheck && npm run format:check && npm run test:coverage && npm run build && npm run docs:check && npm run deps:check"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.5.3",
+    "better-auth": "1.7.30",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.89.0",
+    "next": "^16.5.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
+    "prettier": "^3.10.2",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
+  }
+}

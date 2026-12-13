@@ -1,0 +1,130 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens (shadcn/ui convention). Light by default, dark follows the system (ADR-0013).
+ * The look is deliberately quiet: one ink colour, hairlines instead of boxes, and colour only
+ * where it carries meaning (status dots, errors).
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b73;
+  --border: #e7e7ea;
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
+  --card: #ffffff;
+  --ok: #15803d;
+  --warn: #b45309;
+  --info: #1d4ed8;
+  --danger: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0d0d0f;
+    --foreground: #ededf0;
+    --muted: #1b1b1f;
+    --muted-foreground: #9c9ca6;
+    --border: #26262b;
+    --primary: #ededf0;
+    --primary-foreground: #0d0d0f;
+    --card: #141417;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --info: #7aa7ff;
+    --danger: #f87171;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--card);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+  /* System font stack: no web-font requests (NFR-13). */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+    'Noto Sans Devanagari', sans-serif;
+}
+
+/* In the base layer, so utilities (for example `field`) can override these. */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  /* Disclosure triangles are replaced by our own affordances. */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Small capitals label above a group of content. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+/* Text inputs, selects and text areas: 44 px tall, 16 px text (no zoom on phones). */
+@utility field {
+  min-height: 2.75rem;
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  padding-inline: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  transition: border-color 120ms;
+  &:hover {
+    border-color: color-mix(in srgb, var(--foreground) 30%, var(--border));
+  }
+  &:focus-visible {
+    outline: none;
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--foreground);
+  }
+  &::placeholder {
+    color: var(--muted-foreground);
+  }
+}
+
+/* Placeholder block shown while a page loads. */
+@utility skeleton {
+  border-radius: 0.375rem;
+  background: var(--muted);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
