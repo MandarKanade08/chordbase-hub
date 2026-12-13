@@ -3,9 +3,13 @@ import { playHref, setlistPlace } from '@/features/events/play';
 import { createEvent, getEvent } from '@/features/events/service';
 import { addSetlistItem } from '@/features/events/setlist';
 import { createEventInputSchema } from '@/features/events/validation';
-import { createSong } from '@/features/songs/service';
+import { createSong, listSongs } from '@/features/songs/service';
 import { saveSongSheet } from '@/features/songs/sheet';
-import { createSongInputSchema, saveSongSheetInputSchema } from '@/features/songs/validation';
+import {
+  createSongInputSchema,
+  listSongsInputSchema,
+  saveSongSheetInputSchema,
+} from '@/features/songs/validation';
 import type { Actor } from '@/lib/authz';
 import { createWorld, type World } from './members';
 
@@ -47,6 +51,13 @@ describe('chord sheets on a setlist (BR-18.6)', () => {
     expect(setlist.map((i) => [i.song.title, i.song.hasSheet])).toEqual([
       ['On The Setlist', true],
       ['Also On The Setlist', false],
+    ]);
+
+    // Songbook and Home rows know it too: the row then opens the sheet (BR-18.6).
+    const list = await listSongs(w.ctx(member), listSongsInputSchema.parse({ sort: 'title' }));
+    expect(list.items.map((i) => [i.title, i.hasSheet])).toEqual([
+      ['Also On The Setlist', false],
+      ['On The Setlist', true],
     ]);
 
     // The play view steps through the setlist, songs without a sheet included.

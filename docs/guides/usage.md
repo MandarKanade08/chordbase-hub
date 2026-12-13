@@ -81,7 +81,7 @@ Tip: to mark songs you are still learning, give them a tag such as `learning` an
 
 ### From the list, without opening the song
 
-- **Chords** opens the song's chords page. If no link is saved yet it reads **Find chords** and searches for the song instead.
+- **Chords** opens the song's chords page. If no link is saved yet it reads **Find chords** and searches for the song instead. A song that has a chord sheet written in the site shows **Sheet** there instead, which opens that sheet; its chords link is still on the song's page.
 - A **microphone** icon opens the lyrics, once someone has saved a lyrics link.
 - A **play** icon (wider screens) opens YouTube or Spotify.
 - The **list** button adds the song to the next event in one tap. A tick means it is already on that setlist.
