@@ -50,6 +50,8 @@ export interface SongSummary {
 
 /** A Songbook list row: the summary plus its derived play numbers (FR-09). */
 export interface SongListItem extends SongSummary {
+  /** The song has a chord sheet typed in the app (FR-18): the row then opens it. */
+  hasSheet: boolean;
   chordUrl: string | null;
   lyricsUrl: string | null;
   youtubeUrl: string | null;
@@ -482,9 +484,16 @@ export async function listSongs(ctx: SongsCtx, input: ListSongsInput): Promise<S
     .orderBy(...order)
     .limit(input.pageSize + 1)
     .offset((input.page - 1) * input.pageSize);
+  const shown = rows.slice(0, input.pageSize);
+  const withSheet = await songIdsWithSheets(
+    ctx.db,
+    actor.bandId,
+    shown.map((r) => r.song.id),
+  );
   return {
-    items: rows.slice(0, input.pageSize).map((r) => ({
+    items: shown.map((r) => ({
       ...summarize(r.song),
+      hasSheet: withSheet.has(r.song.id),
       chordUrl: r.song.chordUrl,
       lyricsUrl: r.song.lyricsUrl,
       youtubeUrl: r.song.youtubeUrl,

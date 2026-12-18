@@ -3,6 +3,8 @@ import {
   bandMembers,
   bands,
   events,
+  playlistItems,
+  playlists,
   setlistItems,
   setlistItemVotes,
   songSheets,
@@ -92,6 +94,16 @@ async function readExport(db: Db, bandId: string, now: Date): Promise<BandExport
         )
         .orderBy(asc(setlistItemVotes.createdAt), asc(setlistItemVotes.id))
     : [];
+  const playlistRows = await db
+    .select()
+    .from(playlists)
+    .where(eq(playlists.bandId, bandId))
+    .orderBy(asc(playlists.createdAt), asc(playlists.id));
+  const playlistItemRows = await db
+    .select()
+    .from(playlistItems)
+    .where(eq(playlistItems.bandId, bandId))
+    .orderBy(asc(playlistItems.playlistId), asc(playlistItems.position));
 
   return {
     exportVersion: EXPORT_VERSION,
@@ -186,6 +198,22 @@ async function readExport(db: Db, bandId: string, now: Date): Promise<BandExport
       value: v.value,
       createdAt: iso(v.createdAt),
       updatedAt: iso(v.updatedAt),
+    })),
+    playlists: playlistRows.map((p) => ({
+      id: p.id,
+      ownerId: p.ownerId,
+      name: p.name,
+      createdAt: iso(p.createdAt),
+      updatedAt: iso(p.updatedAt),
+    })),
+    playlistItems: playlistItemRows.map((i) => ({
+      id: i.id,
+      playlistId: i.playlistId,
+      songId: i.songId,
+      position: i.position,
+      note: i.note,
+      createdAt: iso(i.createdAt),
+      updatedAt: iso(i.updatedAt),
     })),
   };
 }

@@ -170,9 +170,10 @@ export default async function SettingsPage() {
 
       <Section title="Export" id="export">
         <p className="mb-4 text-sm text-muted-foreground">
-          Download your data as a backup. The JSON file holds songs, events, setlists, performances,
-          votes and the member list (names, emails and roles). It never contains passwords or
-          sign-in links. The CSV files open in a spreadsheet. Do this monthly and before upgrades.
+          Download your data as a backup. The JSON file holds songs, chord sheets, events, setlists,
+          performances, votes, the member list (names, emails and roles) and every member’s personal
+          playlists, so keep it private. It never contains passwords or sign-in links. The CSV files
+          open in a spreadsheet. Do this monthly and before upgrades.
         </p>
         <div className="flex flex-wrap gap-2">
           <a href="/api/export/json" download className={buttonVariants()}>

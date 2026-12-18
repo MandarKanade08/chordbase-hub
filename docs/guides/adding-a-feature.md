@@ -29,6 +29,7 @@ Goal G-4: a new feature should be a **small, mechanical change**. Example used b
 | Delete something with history | Archive instead ([ADR-0012](../adr/0012-archive-instead-of-delete.md)) |
 | An external service | Put it behind an interface in `src/lib/integrations/`; core flows must work without it |
 | A new role/permission | Don't. Discuss via ADR first ([ADR-0005](../adr/0005-authorization-model.md)) |
+| Data that belongs to one member, not the band | Filter every query by the owner and answer `NOT_FOUND` to everyone else; keep it out of the activity log ([ADR-0024](../adr/0024-personal-playlists.md)) |
 | To see it in the activity feed | Call `recordActivity` inside the service transaction |
 
 ## Effort target

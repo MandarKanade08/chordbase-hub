@@ -1,131 +1,125 @@
-# ChordBase Hub: Member Guide
+# ChordBase Hub: how to use it
 
-A guide for everyone in the band. It covers what the site does and how to use it; nothing technical is needed. Admins find their extra tasks in [For admins](#for-admins) near the end.
+ChordBase Hub is your band's shared songbook. It keeps the songs you play, the chords for each one, the list of songs for your next jam, and a record of what you actually played.
 
-This guide is also on the site itself: **Help**, in the menu and on the sign-in page.
+Everything here is for your band only. Nobody outside the band can see it.
 
-## What it is for
+New here? Read [Getting started](#getting-started) and [Finding your way around](#finding-your-way-around). That is enough to begin; come back for the rest when you need it.
 
-ChordBase Hub is your band's shared notebook:
+## What you can do here
 
-| You want to | Where |
+| When you want to | Go to |
 |---|---|
-| Keep one list of all the songs the band plays or wants to play | **Songbook** |
-| Open the chords or lyrics of a song quickly, also on your phone | Song page, setlist rows |
-| Keep your own chords for a medley and play from them hands-free | **Chord sheet** on a song |
-| Plan what to play at a rehearsal, jam or gig | **Events** and their setlists |
-| Say which songs you would like to play | Thumbs up / down on a setlist |
-| Remember what was actually played, when and in which key | **Record** on an event, **Play history** on a song |
-| See what is coming up | **Home** |
-
-Only members of your band can see any of it.
+| See what the band is playing next | **Home** |
+| Find a song and open its chords | **Songbook** |
+| Add a song the band should try | **Songbook**, then **Add song** |
+| Read chords from your phone while playing | **Sheet** or **Chords** on any song |
+| Decide what to play at the next jam | **Events**, then the event's setlist |
+| Say which songs you would like to play | Thumbs up or down on the setlist |
+| Keep your own list of songs to practise | **Playlists** |
 
 ## Getting started
 
-### Joining
+### Join the band
 
-Your admin sends you an **invite link**. Open it and choose:
+1. Your admin sends you an **invite link**. Open it.
+2. Type **your name**, as the band should see it.
+3. Choose a **login ID**. This is what you sign in with, for example `john.doe`.
+4. Choose a **password** of at least 10 characters.
+5. Press **Join band**. You are in.
 
-- **Your name**, as the band should see it.
-- A **login ID**: what you sign in with, for example `john.doe`. Use 3 to 30 letters, numbers, dots, hyphens or underscores. Capital letters do not matter.
-- An **email**, only if you want one. Nothing is ever sent to it; it is just a second thing you can sign in with.
-- A **password** of at least 10 characters.
+Email is optional. The site never sends you anything.
 
-The link works once and for 7 days. If it has expired, ask for a new one.
+The link works once, for 7 days. If it no longer works, ask your admin for a new one.
 
-### Signing in
+### Sign in next time
 
-Type your **login ID** (or your email, if you gave one) and your password. You stay signed in on that device for about a month.
+Open the site, type your **login ID** and your **password**. You stay signed in on that phone or computer for about a month.
 
 ### Forgot your password or login ID?
 
-Ask an admin for a **password reset link**. Open it and choose a new password; the page also tells you your login ID. You are then signed out on all your devices and sign in again.
+Ask an admin for a **password reset link**. Open it and choose a new password. The same page shows your login ID.
 
-### On your phone
+### Use it on your phone
 
-Open the site in your phone's browser. To get an icon like an app, use the browser's **Add to Home screen**. The site needs an internet connection.
+Open the site in your phone's browser. To get an icon like an app, choose **Add to Home screen** in the browser's menu. You need an internet connection.
 
-### Finding your way around
+## Finding your way around
 
-- **On a phone:** *Home*, *Songbook* and *Events* are at the bottom, with a round **+** for adding a song or an event. Your picture at the top right opens *Members*, *Profile* and *Sign out*.
-- **On a computer:** the same items are in the bar on the left, and **+ New** is at the top right.
+There are three main places:
 
-## Your profile
+- **Home**: what is coming up and what was played lately.
+- **Songbook**: every song of the band.
+- **Events**: your rehearsals, jams and gigs, each with its list of songs.
 
-Open **Profile**.
+**On a phone** these three are at the bottom of the screen. The round **+** adds a song or an event. Tap your picture at the top right for **Playlists**, **Members**, **Profile**, **Help** and **Sign out**.
 
-- **How the band sees you.** Your name, a **picture** chosen from the built-in drawings (guitar, bass, drums, microphone, keys and more; the first choice shows your initials instead), your **instruments** and a few lines **about you**. Everyone sees these on the **Members** page.
-- **Sign-in details.** Change your login ID, or add, change or remove your email. You stay signed in.
-- **Change password.** You need your current password. Your other devices are signed out.
-
-## Home
-
-Home shows what matters right now:
-
-- **Next event**: the next rehearsal, jam or gig, with its date, place and number of songs. **Open setlist** takes you there.
-- **Needs wrap-up**: events whose date has passed but that nobody has recorded yet (see [After the event](#after-the-event)).
-- **Recently added**: the newest songs in the Songbook.
-- **Recently played**: the last songs the band performed, with the key.
+**On a computer** everything is in the bar on the left, and **+ New** is at the top right.
 
 ## Songbook
 
-The Songbook is the band's list of songs. Every member can add and edit songs.
+The Songbook is the band's one list of songs. Everyone can add to it and tidy it up.
 
-### Finding a song
+### Find a song and open its chords
 
-- **Search**: type part of the title or artist. Capital letters and accents do not matter ("senorita" finds "Señorita"), and several words must all match ("eagles california"). On a computer, press `/` to jump to the search box.
-- **Filters and sorting**: choose a genre or a tag; sort by *Recently added*, *Title A–Z*, *Most played* or *Least recently played*; show only songs *Never played* or *Not played in* 30, 90 or 180 days. **Clear all** resets everything.
-- Each row tells you how often the song was played and when last ("Played 4×, last 21 Nov" or "Not played yet"), and its preferred key.
+1. Open **Songbook**.
+2. Type part of the title or the artist in the search box.
+3. On the song's row, press **Chords**. The chords open in a new tab.
 
-Tip: to mark songs you are still learning, give them a tag such as `learning` and filter by it.
+What the button on the row says:
 
-### From the list, without opening the song
+- **Sheet**: the band wrote its own chords for this song. This opens them.
+- **Chords**: someone saved a link to a chords page. This opens it.
+- **Find chords**: nobody saved a link yet. This searches Ultimate Guitar for the song.
 
-- **Chords** opens the song's chords page. If no link is saved yet it reads **Find chords** and searches for the song instead.
-- A **microphone** icon opens the lyrics, once someone has saved a lyrics link.
-- A **play** icon (wider screens) opens YouTube or Spotify.
-- The **list** button adds the song to the next event in one tap. A tick means it is already on that setlist.
+Each row also tells you how often the band played the song and when last.
 
-### The song page
+### Add a song
 
-Open a song to see its links, how often and when it was played, its notes and its full play history. Use **‹ ›** at the top (or the left and right arrow keys) to move to the previous or next song of the list you came from.
+The quickest way, if you have the song open on Ultimate Guitar:
 
-### Adding a song
+1. Copy the address of that page.
+2. In the site press **Add song** (or **+**).
+3. Paste the address under **Quick add from a chords link** and press **Use link**.
+4. Check the title and artist, then press **Add song**.
 
-Press **Add song** (or **+**). There are three ways:
+No link at hand? Press **Add song**, type the title, and press **Add song**. The title is all you need; you can add the rest later.
 
-1. **Paste a chords link.** If you are already on the song's page on Ultimate Guitar, copy its address, paste it under *Quick add from a chords link* and press **Use link**. The song name and artist are filled in from the address. Check them (apostrophes are missing, and a film song may carry the film's name), then press **Add song**.
-2. **Search.** Type the title or artist under *Find a song*. Songs already in your Songbook show first, then results from an online music catalogue. **Use this** fills in the form for you.
-3. **Add manually.** Only the title is required. You can also give the artist, links (chords, lyrics, YouTube, Spotify), genre, up to 10 tags, the preferred key and notes.
+If the band already has that song, the site asks you first. Choose **Use existing**, or **Add anyway** if yours really is a different version.
 
-Nothing is saved until you press **Add song**.
+### Save the chords link, so everyone opens the same page
 
-**Already have it?** If a song with the same title (and artist) exists, you are asked first: **Use existing**, or **Add anyway** if yours really is a different version.
+1. Open the song.
+2. Press **Find chords** and pick the version the band plays.
+3. Copy the address of that page.
+4. Back on the song, paste it under **Chords link** and press **Save link**.
 
-### Chords and lyrics links
+From then on the button says **Chords** for everyone. **Lyrics link** works the same way.
 
-On the song page:
+### Change or tidy a song
 
-- **Find chords** searches Ultimate Guitar for the song's name. Pick the version the band plays, copy the address of that page and paste it under **Chords link**. From then on everybody opens the same page with **Chords**.
-- If many songs share the name, use **Search with** *artist* in the same section to narrow the search.
-- **Find lyrics** and **Lyrics link** work the same way, with a web search.
+Open the song and use **Edit song** at the bottom. Songs are never deleted. An admin can **archive** a song, which hides it from the lists and keeps its history.
 
-The site only opens these pages for you; it never copies anything from them.
+### Find songs you have not played for a while
 
-### Chord sheets: your own chords, inside the site
+Open **Filters and sorting** under the search box. You can show songs **Never played** or **Not played in** 30, 90 or 180 days, pick a genre or tag, and sort by most played.
 
-For a medley or your own arrangement, where no web page has what you play, write the chords into the site. On the song page press **Write chord sheet**.
+## Chord sheets
 
-**Writing it**
+A chord sheet is the band's own chords for a song, typed into the site. Use it for a medley or your own arrangement, where no web page shows what you play.
 
-- Type or paste the sheet the way you would write it down.
-- Start each part of a medley on its own line with `# ` and its name, for example `# Dus Bahane`.
-- Put a section name on its own line: `[Chorus]`, `Verse 2:`, `Mukhda`, `Antara 1:`.
-- A line with only chords, such as `Am  G  F  E`, is shown bolder.
-- Chords typed above the words stay above them: your spaces are kept.
-- At the top you can add the **key** the sheet is written in, the **capo** fret, the **tempo** and a short **note** (tuning, strumming, who starts). All optional.
-- The box beside the text (below it on a phone) shows the sheet as the band will see it, while you type.
-- **Save sheet** when you are done. To remove a sheet, empty the text and save.
+### Write one
+
+1. Open the song and press **Write chord sheet**.
+2. Type or paste the chords and words the way you would write them down.
+3. Press **Save sheet**.
+
+A few things make it easier to read. None of them is required.
+
+- Put a section name on its own line, such as `[Chorus]` or `Verse 2:`.
+- For a medley, start each part with `# ` and its name, for example `# Dus Bahane`.
+- Type chords on the line above the words. Your spaces are kept, so they stay lined up.
+- Above the sheet you can note the **key**, the **capo** fret, the **tempo** and a short **note**.
 
 A small example:
 
@@ -139,138 +133,147 @@ Am            G
 words of the first line
 F             E
 words of the second line
-
-# Ek Pal Ka Jeena
-[Chorus]
-Am  G  x2
 ```
 
-**Playing from it**
+Everyone in the band can read and change a sheet. To remove a sheet, empty the text and save.
 
-Open **Chord sheet** on the song, or **Sheet** on a setlist row. The page shows nothing but the sheet.
+### Play from it
 
-| Control | What it does |
+Open **Sheet** on the song's row, or **Chord sheet** on the song's page. The screen shows only the sheet.
+
+| Button | What it does |
 |---|---|
-| **Scroll** / **Pause** | Starts and stops the page moving by itself. On a keyboard, the Space key does the same |
-| **−** and **+** | Slower and faster, from 1 to 10 |
+| **Scroll** / **Pause** | The page moves by itself, so your hands stay on the instrument |
+| **−** and **+** at the bottom | Slower and faster |
 | Small **A** and large **A** | Smaller and larger text |
 | Arrow up | Back to the top |
-| **Transpose −** and **+** (above the sheet) | Moves every chord down or up a semitone, for a singer who needs another key. **As written** puts it back |
-| **×** (top left) | Back to the song, or to the event when you opened the sheet from its setlist |
-| **‹** and **›** (top right) | Opened from a setlist: the previous and the next song of that setlist. On a keyboard, the left and right arrow keys do the same |
-| **Edit** (top right) | Change the sheet |
+| **Transpose −** and **+** | Moves all chords down or up, for a singer who needs another key |
+| **As written** | Puts the chords back as they were typed |
+| **×** at the top left | Close |
 
-- The scroll stops by itself at the end.
-- If you move the page with your finger while it scrolls, it carries on from there.
-- The screen stays on while it scrolls (on most phones and browsers).
-- Your speed and transposition for each song and your text size are remembered on that phone or computer. Transposing changes only what you see: the saved sheet stays as it was written, and your bandmates set their own.
-- Only lines made of chords are transposed. A chord typed inside a line of words stays as typed.
-- Going through a setlist, a song without a chord sheet keeps its place: the page offers **Open chords** (or **Find chords**) for it, and **›** takes you on to the next song.
+Good to know:
 
-Tip for phones: if lines are wider than the screen, make the text smaller, or turn the phone sideways.
-
-Sheets can be seen and changed by every member of your band, and by nobody else. If two people change the same sheet, the later save replaces the earlier one; the page shows who saved last.
-
-### Editing and archiving
-
-- **Edit song** on the song page changes any detail. Clear a field to remove it.
-- Songs are never deleted. An admin can **archive** a song: it disappears from the lists but keeps its history, and can be restored.
+- The screen stays on while the page scrolls, on most phones.
+- Your speed, your key and your text size are remembered on your phone. They do not change anything for your bandmates.
+- If lines are wider than your phone, make the text smaller or turn the phone sideways.
 
 ## Events and setlists
 
-### Creating an event
+An event is a rehearsal, a jam or a gig. Its **setlist** is the list of songs for that day.
 
-**Events → Create event** (or **+**). A name and a date are enough. Types: rehearsal, jam, gig, private, other. Times are in your band's time zone.
+### Before: plan what to play
 
-### Building the setlist
+1. Open **Events** and press **Create event**. A name and a date are enough.
+2. Open the event and press **Add song**. Search the Songbook and add what you would like to play.
+3. Use the **up** and **down** arrows on a row to change the order.
 
-Open the event. Under the list, **Add song** lets you search the Songbook and add a song with **Add to setlist**; a song the band does not have yet is added to the Songbook and the setlist in one step. You can also use **Add to an event** on any song's page, or the list button on a Songbook row.
+Anyone can add songs. Adding a song is how you suggest it to the band.
 
-Adding a song is how you propose it to the band.
+Shortcut: in the Songbook, the **list** button on a row adds that song to the next event in one tap.
 
-On each row:
+### Vote on the songs
 
-- **↑ ↓** (or dragging with a mouse) changes the order.
-- The **sliders** button sets the key planned for this event and notes, or removes the song.
-- **Sheet**, **Chords**, **Lyrics**, **YouTube** and **Spotify** open what the song has. **Find chords** and **Find lyrics** stand in while no link is saved.
-- You see whether the song was **played before** (how often, when last) or is **new to stage**.
+Under each song on the setlist, tap **thumbs up** if you would like to play it, or **thumbs down** if not. Tap again to take your vote back. Everyone sees the votes. They help the band decide; nothing happens by itself.
 
-### Voting
+### On the day: play through the setlist
 
-Under each song, tap **thumbs up** (interested) or **thumbs down** (not interested). Tap your choice again to clear it. Everyone can see how each member voted. Votes are information for the band to decide by; nothing happens automatically.
+1. Open the event. **Home** shows the next one with **Open setlist**.
+2. On the first song, press **Sheet** (or **Chords**).
+3. In the sheet, the arrows at the top right take you to the **next** and the **previous** song of the setlist.
+4. Press **×** to come back to the event.
 
-### The status of an event
+A song without a chord sheet still has its place: the page offers **Open chords** for it, and the arrow takes you on.
 
-At the bottom of the event: **Upcoming**, **Done** or **Cancelled**. **Edit event details** changes the name, type, date, place and description.
+### After: note what you played
 
-**Upcoming** and **Past** on the Events page separate what is ahead from what is done.
+1. Open the event. Once its time has passed it opens on **Record**.
+2. For each song tap **Played** or **Skipped**. One tap saves it.
+3. Played something that was not on the list? Use **Add a song that wasn’t planned**.
+4. At the bottom, set the event to **Done**.
 
-## After the event
+This is what fills each song's history: how often it was played, when, and in which key. You can correct it later.
 
-Open the event and switch to **Record** (it opens by itself once the date has passed).
+## Playlists
 
-- For each song tap **Played** or **Skipped**. One tap saves it.
-- For a played song you can note the **key played** and a remark.
-- Played something that was not on the list? Use **Add a song that wasn't planned**.
-- When you are done set the status to **Completed**, or use **Complete and skip remaining songs**.
+A playlist is your own list of songs. Use it for what you are practising this week, the songs you sing, or a set for a gig of your own.
 
-You can correct a record later; the numbers follow.
+**Only you can see your playlists.** Your bandmates and the admins cannot. Playlists also do not count as playing: they never change how often the band played a song.
 
-This is what fills each song's **Play history**: how often it was played, when and in which key last, and every performance with a link to its event. Cancelled events do not count.
+### Make a playlist and fill it
 
-## Members
+1. Open **Playlists** (on a phone: tap your picture at the top right first).
+2. Type a name under **New playlist** and press **Create**.
+3. Under **Add songs**, search for a song and press **Add** beside it.
 
-**Members** lists everyone in the band with their picture, instruments and the lines they wrote about themselves.
+You can also add from a song's page: under **Your playlists**, choose the playlist and press **Add to playlist**.
+
+A song has to be in the band's Songbook first. If it is not, add it there, then add it to your playlist.
+
+### Practise from a playlist
+
+1. Open the playlist and press **Play through**.
+2. Use the arrows at the top right of the sheet to go to the next and the previous song.
+3. Press **×** to come back to the playlist.
+
+### Keep it in order
+
+- The **up** and **down** arrows on a row change the order.
+- The **sliders** button on a row lets you write a short note for yourself, such as "capo 2", or **Remove from playlist**.
+- **Rename or delete** is at the bottom of the playlist. Deleting a playlist never deletes the songs.
+
+You can have up to 30 playlists, with up to 200 songs in each.
+
+## Your profile
+
+Open **Profile** to change how the band sees you: your name, a picture, your instruments and a few lines about you. Here you also change your login ID, your email and your password.
+
+**Members** shows everyone in the band.
 
 ## Who can do what
 
-| | Member | Admin |
-|---|---|---|
-| See everything of the band | yes | yes |
-| Add and edit songs, links and chord sheets | yes | yes |
-| Create and edit events, build setlists, vote, record | yes | yes |
-| Edit own profile, login ID, email and password | yes | yes |
-| Invite people, create password reset links | | yes |
-| Make someone an admin, deactivate a member | | yes |
-| Archive and restore songs and events | | yes |
-| Band settings, starter songbook, download a backup | | yes |
+Every member can add and change songs, chord sheets, events and setlists, vote, and record what was played.
+
+Only admins can invite people, create password reset links, deactivate a member, archive songs and events, change the band's settings and download a backup.
 
 ## For admins
 
-### Members
+### Invite someone
 
-- Under **Invite a member**, **Create invite link** makes a link. Copy it right away (it is shown only once) and send it yourself, for example in your group chat. It works once and for 7 days. Open invitations are listed under **Pending links**, where you can revoke them.
-- Under **Manage** on a member: **Password reset link**, **Make admin** / **Make member**, **Deactivate** / **Reactivate**.
-- Deactivating signs the person out immediately. Everything they added stays.
-- The band always keeps at least one active admin.
-- The band has a member limit (8 unless you change it). Active members and open invitations both count.
-- Only admins see each member's login ID and email on this page, to help someone who forgot theirs.
+1. Open **Members**.
+2. Under **Invite a member**, press **Create invite link**.
+3. Copy the link straight away and send it to the person, for example in your group chat. It is shown only once.
+
+The link works once, for 7 days. Links not used yet are listed under **Pending links**, where you can cancel them.
+
+### Help a member who cannot sign in
+
+Open **Members**, press **Manage** on that member and choose **Password reset link**. Send them the link. You can see every member's login ID on this page, in case they forgot it.
+
+### When someone leaves
+
+Under **Manage**, choose **Deactivate**. They are signed out at once. Everything they added stays, and you can reactivate them later. The band always keeps at least one admin.
 
 ### Settings
 
-- **Band**: the band's name, time zone and member limit (1 to 20). Changing the time zone changes how times are shown from then on; events keep their actual moment.
-- **Online song search**: the online catalogue asks every site that uses it to say who runs it. Enter a web address or an email address of your own to switch the search on; leave it empty to switch it off. Members can always add songs by hand.
-- **Starter songbook**: fills the Songbook in one step with a ready-made list of Bollywood and pop songs for jams and parties, most with a chords link. Songs you already have are skipped, so pressing it twice adds nothing twice.
-- **Archived songs and events**: everything archived, each with **Restore**.
-- **Export**: **Everything (JSON)** is your backup of the whole band: songs, chord sheets, events, setlists, what was played, votes and the member list. It contains no passwords. Download it monthly and keep it somewhere safe and private. **Songbook (CSV)** and **Performances (CSV)** open in a spreadsheet.
+- **Band**: the band's name, its time zone and how many members it can have.
+- **Starter songbook**: fills the Songbook in one step with a ready-made list of songs for jams and parties. Songs you already have are skipped.
+- **Online song search**: lets members look up a song's title and artist online when adding it. Enter a web address or an email address of your own to switch it on, or leave it empty.
+- **Archived songs and events**: everything that was archived, each with **Restore**.
+- **Export**: **Everything (JSON)** is the backup of the whole band. Download it once a month and keep it somewhere safe.
 
-## Good to know
+The backup holds the songs, chord sheets, events, what was played, the member list and every member's playlists. It has no passwords. Because it contains members' own playlists, keep the file to yourself.
 
-- **Private.** Only your band's members can sign in and see your data. The site has no ads and no tracking.
-- **Nothing is deleted by accident.** Songs and events are archived, not deleted, and can be restored. Anything that takes something away asks you to confirm first.
-- **Links open elsewhere.** Chords, lyrics, YouTube and Spotify open in a new tab on those sites.
-
-## Troubleshooting
+## If something goes wrong
 
 | What you see | What to do |
 |---|---|
-| The first page after a quiet spell is slow | The site was asleep. Wait a few seconds |
-| "Invalid login ID, email or password" | Check for typing mistakes. If you forgot, ask an admin for a password reset link |
-| "Too many attempts" | Wait the number of minutes the message shows (at most 15) and try again |
-| The invite or reset link is refused | It was used already, has expired after 7 days, or was revoked. Ask an admin for a new one |
-| "You don't have access" | Your membership was deactivated. Ask an admin |
-| "Online search unavailable" or "not set up" | Add the song by hand, or paste a chords link. An admin can switch online search on under Settings |
-| The sheet does not scroll | Press **Scroll**. At the end of the sheet it stops; use the arrow to go back to the top |
-| The screen still goes dark while scrolling | Some browsers do not allow sites to keep the screen on. Lengthen the screen timeout in your phone's settings |
-| Chord lines run off the side of the phone | Make the text smaller or turn the phone sideways |
-| A song is missing from the list | It may be archived. An admin can restore it under Settings |
+| The first page is slow after a quiet spell | The site was asleep. Wait a few seconds |
+| "Invalid login ID, email or password" | Check your typing. If you forgot, ask an admin for a password reset link |
+| "Too many attempts" | Wait the number of minutes the message shows, then try again |
+| The invite or reset link does not work | It was used already or is older than 7 days. Ask an admin for a new one |
+| "You don't have access" | Your membership was switched off. Ask an admin |
+| A song is missing from the Songbook | It may be archived. An admin can restore it under **Settings** |
+| A playlist link shows "not found" | Playlists open only for the person who made them |
+| The sheet does not scroll | Press **Scroll**. At the end of the sheet it stops |
+| The screen goes dark while scrolling | Your browser does not allow sites to keep it on. Lengthen the screen timeout in your phone's settings |
+| "Online search unavailable" | Add the song by hand, or paste a chords link |

@@ -31,5 +31,6 @@ ADRs use the [MADR](https://adr.github.io/madr/) format (see [`0000-template.md`
 | [0021](0021-remove-song-status.md) | Remove the song status and the readiness built on it | accepted |
 | [0022](0022-in-app-chord-sheets.md) | Chord sheets inside the app: plain text, own renderer, no library | accepted |
 | [0023](0023-three-event-statuses.md) | Three event statuses: Upcoming, Done, Cancelled | accepted |
+| [0024](0024-personal-playlists.md) | Personal playlists: owned by one member, referencing the band's songs | accepted |
 
 New ADR: copy the template, take the next number, add a row above.

@@ -27,15 +27,23 @@ describe('isActive', () => {
 });
 
 describe('account links (spec 03)', () => {
-  it('offers Members and Profile outside the primary navigation', () => {
-    expect(ACCOUNT_LINKS.map((l) => l.href)).toEqual(['/members', '/profile', '/help']);
+  it('offers Playlists, Members and Profile outside the primary navigation', () => {
+    expect(ACCOUNT_LINKS.map((l) => l.href)).toEqual([
+      '/playlists',
+      '/members',
+      '/profile',
+      '/help',
+    ]);
     expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/members');
+    // A member's playlists are personal (FR-19): not part of the band's three destinations.
+    expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/playlists');
   });
 });
 
 describe('admin links', () => {
   it('shows Settings to admins only', () => {
     expect(accountLinks(true).map((l) => l.label)).toEqual([
+      'Playlists',
       'Members',
       'Profile',
       'Help',

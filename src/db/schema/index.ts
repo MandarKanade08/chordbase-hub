@@ -8,3 +8,4 @@ export * from '../../features/songs/schema';
 export * from '../../lib/settings/schema';
 export * from '../../lib/metadata/schema';
 export * from '../../features/events/schema';
+export * from '../../features/playlists/schema';

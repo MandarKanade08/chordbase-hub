@@ -37,7 +37,9 @@ export function SearchBox({ initial }: { initial: string }) {
       else next.delete('q');
       next.delete('page');
       const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname);
+      // Stay where the member is: on a playlist the box sits below the songs, and a jump to the
+      // top after every keystroke would take it off the screen.
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     }, 250);
     return () => clearTimeout(timer);
     // `params` is read when the timer fires; re-running on every URL change would loop.

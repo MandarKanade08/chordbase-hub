@@ -85,7 +85,7 @@ unset DATABASE_URL
 
 ## Backup and restore
 
-- **Backup:** Admin → Settings → *Export everything (JSON)* (and the CSV files). Do it monthly and before upgrades; store the file somewhere safe. The JSON holds the band's chord sheets and the member list (names, login IDs, emails where given, profiles, roles) but never passwords, password hashes, sessions or invite/reset tokens, so treat it as personal data all the same.
+- **Backup:** Admin → Settings → *Export everything (JSON)* (and the CSV files). Do it monthly and before upgrades; store the file somewhere safe. The JSON holds the band's chord sheets, every member's personal playlists and the member list (names, login IDs, emails where given, profiles, roles) but never passwords, password hashes, sessions or invite/reset tokens, so treat it as personal data all the same.
 - **Restore (disaster):** create a new Neon project. In PowerShell set `$env:DATABASE_URL` (on a Mac `export DATABASE_URL="…"`) to its **direct** connection string, run `npm run db:migrate`, then **do not open `/setup`**: load the file instead:
 
   ```powershell

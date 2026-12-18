@@ -25,6 +25,9 @@ erDiagram
   bands ||--o{ activity_events : logs
   user ||--o{ band_members : "is"
   user ||--o{ setlist_item_votes : casts
+  user ||--o{ playlists : owns
+  playlists ||--o{ playlist_items : contains
+  songs ||--o{ playlist_items : "listed in"
 ```
 
 ## Tables
@@ -87,6 +90,12 @@ Constraints/indexes: **unique `(band_id, id)`** (target of composite FKs) · ind
 
 ### `setlist_item_votes`
 `id` PK · `band_id` · `setlist_item_id` · `user_id` · `value` enum(`interested`,`not_interested`) · `created_at` · `updated_at`. Composite FK `(band_id, setlist_item_id)→setlist_items(band_id,id)` with `ON DELETE CASCADE` (removing a planned item removes its votes, BR-04.6). **unique `(setlist_item_id, user_id)`** (NFR-10). "No vote" = no row; clearing deletes the row. **Informational only:** no other table, query or rule reads this table except the event page and the export ([FR-04](01-functional-requirements.md#fr-04-event-song-votes-view-only--mvp)).
+
+### `playlists`
+`id` PK · `band_id` FK · `owner_id` FK → user (the member the playlist belongs to; every query filters by it, [ADR-0024](../adr/0024-personal-playlists.md)) · `name` text not null (1–80 characters, check) · `created_at` · `updated_at`. **unique `(band_id, id)`** · index `(band_id, owner_id)`.
+
+### `playlist_items`
+`id` PK · `band_id` · `playlist_id` · `song_id` · `position` int (≥ 1, check) · `note?` text (≤ 200, check) · `created_at` · `updated_at`. Composite FK `(band_id, playlist_id)→playlists(band_id, id)` **on delete cascade**; composite FK `(band_id, song_id)→songs(band_id, id)` on delete restrict. **unique `(playlist_id, position)` deferrable initially deferred** (hand-written in migration `0009`, as for setlists); **unique `(playlist_id, song_id)`**. Not read by any statistic.
 
 ### `activity_events`
 `id` PK · `band_id` · `actor_id` · `verb` text · `entity_type` text · `entity_id` uuid? · `summary` text (snapshot, e.g. "Arjun added Hotel California to Friday Jam") · `created_at`. Index `(band_id, created_at desc)`. Append-only; written in the same transaction as the mutation.

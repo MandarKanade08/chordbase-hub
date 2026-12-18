@@ -2,11 +2,22 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 13 December 2026
+## [Unreleased]
+
+### Added (personal playlists)
+- **Playlists** (FR-19, [ADR-0024](docs/adr/0024-personal-playlists.md)): every member can keep their own ordered lists of Songbook songs, for practice or their own gigs. Only the member who made a playlist sees it, an admin included. Songs are referenced, not copied; a playlist never changes a song's play numbers. Up to 30 playlists per member and 200 songs each; a note per song; reorder, rename, delete.
+- **Play through a playlist:** *Sheet* on a playlist row and **Play through** open the play view with previous and next, as for a setlist.
+- *Playlists* is in the account links; a song's page has *Your playlists* to add the song to one.
+- **Migration `0009`** creates two tables and changes nothing that exists. Run `npm run db:migrate` (the pipeline does it before deploying).
+- **Backup format version 4:** the JSON export now contains every member's playlists, so keep the file private. Version 1 to 3 files still restore.
+
+### Changed (help page)
+- **The Help page is rewritten for someone opening the site for the first time**: what the site is for, then short numbered steps by situation (join, find a song, add a song, plan a jam, play through the setlist, note what was played, keep a playlist). The admin tasks and a short "if something goes wrong" table are at the end. Same file as before (`docs/guides/usage.md`).
 
 ### Changed (after the usability review, 2026-12-13)
 - **Guides for a Mac.** The development, deployment and publishing guides give the Mac form of every command that differs from PowerShell, and say what stays behind when the project moves to another machine. The Mac forms have not been run on a Mac yet.
 - **Chords stay in reach while recording.** The Record view of an event now shows each song's Sheet, Chords and Lyrics links, as the Plan view does. An event opens in Record once its start time has passed, which is when the band is playing.
+- **Songbook and Home rows open the band's own sheet.** A song with a chord sheet in the app shows **Sheet** where the Chords or Find chords link was; a song with only a sheet no longer offers a search that finds nothing useful. The chords link stays on the song's page.
 - **Transpose in the play view** (BR-18.10): move every chord of a sheet up or down by semitones; chords stay above their words and the key shown moves with them. Remembered per song on the device; the saved sheet is not changed.
 - **Step through the setlist while playing** (BR-18.9). A sheet opened from a setlist row shows its place ("3 of 8") with previous and next (also the left and right arrow keys), and closes back to the event. A song without a sheet keeps its place and offers its chords link.
 - **Events have three statuses: Upcoming, Done, Cancelled** ([ADR-0023](docs/adr/0023-three-event-statuses.md)). "Confirmed" is removed; migration `0008` turns stored `confirmed` events into upcoming ones. A backup exported earlier that contains a `confirmed` event is refused on restore.

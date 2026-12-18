@@ -3,6 +3,8 @@ import {
   bandMembers,
   bands,
   events,
+  playlistItems,
+  playlists,
   setlistItems,
   setlistItemVotes,
   songSheets,
@@ -25,6 +27,7 @@ export interface RestoreSummary {
   setlistItems: number;
   votes: number;
   songSheets: number;
+  playlists: number;
   /** Login ID of the member who can sign in right away (the first active admin), if a password was given. */
   signInLoginId: string | null;
 }
@@ -38,7 +41,7 @@ export function parseExport(json: string): BandExport {
     throw new DomainError('VALIDATION', 'The file is not valid JSON.');
   }
   const version = (raw as { exportVersion?: unknown } | null)?.exportVersion;
-  if (version !== 1 && version !== 2 && version !== EXPORT_VERSION) {
+  if (version !== 1 && version !== 2 && version !== 3 && version !== EXPORT_VERSION) {
     throw new DomainError(
       'VALIDATION',
       `This export has version ${String(version)}; this release understands versions 1 to ${EXPORT_VERSION}.`,
@@ -48,6 +51,7 @@ export function parseExport(json: string): BandExport {
   let current: unknown = raw;
   if (version === 1) current = upgradeFromV1(current);
   if (version === 1 || version === 2) current = upgradeFromV2(current);
+  if (version === 1 || version === 2 || version === 3) current = upgradeFromV3(current);
   const parsed = exportSchema.safeParse(current);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -94,7 +98,12 @@ function upgradeFromV1(raw: unknown): unknown {
 
 /** Version 2 had no chord sheets: a file from then simply has none. */
 function upgradeFromV2(raw: unknown): unknown {
-  return { ...(raw as object), exportVersion: EXPORT_VERSION, songSheets: [] };
+  return { ...(raw as object), exportVersion: 3, songSheets: [] };
+}
+
+/** Version 3 had no personal playlists: a file from then simply has none. */
+function upgradeFromV3(raw: unknown): unknown {
+  return { ...(raw as object), exportVersion: EXPORT_VERSION, playlists: [], playlistItems: [] };
 }
 
 async function isEmpty(db: Db): Promise<boolean> {
@@ -102,6 +111,9 @@ async function isEmpty(db: Db): Promise<boolean> {
   const [b] = await db.select({ n: count() }).from(bands);
   return (b?.n ?? 0) === 0;
 }
+
+/** Rows per insert statement where a table can be large. */
+const RESTORE_CHUNK = 500;
 
 const date = (value: string) => new Date(value);
 const dateOrNull = (value: string | null) => (value ? new Date(value) : null);
@@ -129,6 +141,20 @@ export async function restoreExport(
     throw new DomainError(
       'VALIDATION',
       'The export has a member with a missing, invalid or repeated login ID.',
+    );
+  }
+
+  // A playlist belongs to a member of this file, and an entry to a playlist of this file. (That an
+  // entry's song exists is left to the database, as for setlist entries.)
+  const memberIds = new Set(data.members.map((m) => m.userId));
+  const playlistIds = new Set(data.playlists.map((p) => p.id));
+  if (
+    data.playlists.some((p) => !memberIds.has(p.ownerId)) ||
+    data.playlistItems.some((i) => !playlistIds.has(i.playlistId))
+  ) {
+    throw new DomainError(
+      'VALIDATION',
+      'The export has a playlist without its owner, or a playlist entry without its playlist.',
     );
   }
 
@@ -228,6 +254,28 @@ export async function restoreExport(
         })),
       );
     }
+    if (data.playlists.length) {
+      await t.insert(playlists).values(
+        data.playlists.map((p) => ({
+          ...p,
+          bandId: data.band.id,
+          createdAt: date(p.createdAt),
+          updatedAt: date(p.updatedAt),
+        })),
+      );
+    }
+    // In parts: members may hold thousands of entries between them, and one statement can carry
+    // only so many values.
+    for (let start = 0; start < data.playlistItems.length; start += RESTORE_CHUNK) {
+      await t.insert(playlistItems).values(
+        data.playlistItems.slice(start, start + RESTORE_CHUNK).map((i) => ({
+          ...i,
+          bandId: data.band.id,
+          createdAt: date(i.createdAt),
+          updatedAt: date(i.updatedAt),
+        })),
+      );
+    }
     return {
       members: data.members.length,
       songs: data.songs.length,
@@ -235,6 +283,7 @@ export async function restoreExport(
       setlistItems: data.setlistItems.length,
       votes: data.votes.length,
       songSheets: data.songSheets.length,
+      playlists: data.playlists.length,
       signInLoginId: options.adminPassword ? bootstrap.loginId : null,
     };
   });
