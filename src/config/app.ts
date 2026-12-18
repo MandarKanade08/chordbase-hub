@@ -15,4 +15,7 @@ export const LIMITS = {
   defaultMemberLimit: 8,
   maxMemberLimit: 20,
   pageSize: 50,
+  /** Personal playlists (FR-19): per member, and songs in one playlist. */
+  maxPlaylistsPerMember: 30,
+  maxPlaylistSongs: 200,
 } as const;

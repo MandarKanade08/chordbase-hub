@@ -272,7 +272,7 @@ Removed from scope. Chord/YouTube/Spotify links, planned key and plan notes are 
 **Admin only:** rename band; time zone; member limit; view archived songs/events and restore them; **Export** all band data as a single JSON file and the Songbook + performances as CSV.
 
 **BR**
-- BR-12.1 Export includes songs, their chord sheets (FR-18), events, setlist items (with their votes), members (name, login ID, email if any, picture, instruments, bio, role, active — no password data, no tokens; the login ID is what a restore needs to let people sign in again). Schema-versioned (`exportVersion`, now 3); `db:restore` still accepts version 1 and 2 files (members of a version 1 file get login IDs from their emails; older files have no chord sheets). The metadata cache is not exported.
+- BR-12.1 Export includes songs, their chord sheets (FR-18), events, setlist items (with their votes), every member's personal playlists (FR-19), members (name, login ID, email if any, picture, instruments, bio, role, active — no password data, no tokens; the login ID is what a restore needs to let people sign in again). Schema-versioned (`exportVersion`, now 4); `db:restore` still accepts version 1, 2 and 3 files (members of a version 1 file get login IDs from their emails; older files have no chord sheets or no playlists). The metadata cache is not exported.
 - BR-12.2 Export is generated on demand, streamed to the admin, and not stored.
 - BR-12.3 There is no import UI. Restore is an operator CLI (`npm run db:restore -- export.json`, M6) that loads an export into an **empty** database after migrations; it refuses to run on a non-empty one. The first active admin gets the password given in `RESTORE_ADMIN_PASSWORD`; other members receive reset links from the Members page. See [deployment guide](../guides/deployment.md#backup-and-restore).
 
@@ -355,3 +355,34 @@ Decision and reasoning: [ADR-0022](../adr/0022-in-app-chord-sheets.md).
 - BR-18.10 **Transpose.** In the play view a sheet with at least one chord line can be moved up or down by up to 11 semitones, and back to *as written*. Only chord lines move (root and slash bass; the rest of the chord is kept); words, headings and labels stay as typed, so a chord written inside a line of words does not move. Chords keep their column above the words: the spaces after a chord give or take the difference when its name gets longer or shorter, and two chords never run together. The key shown above the sheet moves with it. When the sheet has a key the chords are spelled for the key it lands in (flats in flat keys, sharps in sharp keys); without one each chord keeps its own sharps or flats. Capo and tempo are shown as written. The choice is remembered per song **on the device**; the stored sheet never changes.
 
 **Planned next** (not built): stage 2, chord-aware help: "finish in mm:ss" pacing, ChordPro input; transpose is built (BR-18.10). Stage 3: offline use (with FR-15); stepping through an event's setlist is built (BR-18.9).
+
+## FR-19 Personal playlists — after MVP
+
+Decision and reasoning: [ADR-0024](../adr/0024-personal-playlists.md).
+
+**US-19.1** As a member, I keep my own lists of songs from the band's Songbook (what I am practising, a set for a gig of my own, the songs I sing), as many as I need, in the order I want.
+**US-19.2** As a member, I open one of my playlists and go through its chord sheets one after the other.
+**US-19.3** As a member, I know that nobody else sees my playlists and that using them does not change what the band's pages say about a song.
+
+- BR-19.1 A playlist has a **name** (1 to 80 characters, one line; two playlists may share a name) and belongs to the member who created it, its **owner**. A member can have up to 30.
+- BR-19.2 **Only the owner** sees or changes a playlist. For anyone else, an admin included, every operation answers as if the playlist did not exist (`NOT_FOUND`), and no page of the app names it.
+- BR-19.3 A playlist holds **references to songs of the band's Songbook**, never copies: a change to the song (title, links, chord sheet) shows in every playlist. A song that is not in the Songbook is added there first; any member can do that (FR-03).
+- BR-19.4 A song is in a playlist **at most once**; adding it again changes nothing and says so. A playlist holds up to 200 songs. An archived song cannot be added; one that is archived later stays in the playlist, marked *Archived*.
+- BR-19.5 Songs are added at the end. The owner can **reorder** them, **remove** one, and keep a **note** of up to 200 characters on each (for example "capo 2, start soft"). Positions are 1…n without gaps.
+- BR-19.6 The owner can **rename** and **delete** a playlist. Deleting really removes the playlist and its entries (it carries no history); the songs stay in the Songbook.
+- BR-19.7 **Play view.** *Sheet* on a playlist row, and **Play through** at the top of the playlist, open the play view knowing the playlist (`?list=…`). It then behaves as for a setlist (BR-18.9): the place ("3 of 8"), previous and next, close back to the playlist, and a page with the chords link for a song without a sheet. If the playlist is not the caller's or the song is not in it, the sheet is shown on its own.
+- BR-19.8 Playlists **never affect play statistics**: times played, last played, keys and history come from event setlists alone (FR-09). A playlist has no "played" state. Nothing about playlists is written to the activity log (FR-13), which belongs to the band.
+- BR-19.9 A deactivated member's playlists are kept and are theirs again when they are reactivated (BR-02.4).
+- BR-19.10 The JSON export contains every member's playlists so that a restore keeps them (BR-12.1). The export text says so; the file is to be kept private.
+
+**Where it shows.** *Playlists* in the account links (beside Members and Profile). On a song's page, *Your playlists* lists the member's playlists that hold the song and adds it to another.
+
+- AC-19.1 Given member A's playlist, when member B, an admin or a member of another band reads, renames, deletes, reorders it, adds to it, or removes or annotates one of its entries, then the answer is `NOT_FOUND` and nothing changes.
+- AC-19.2 Given a song in a playlist that was never played at an event, then its page and the Songbook show zero plays.
+- AC-19.3 Given a song already in a playlist, when it is added again, then the playlist is unchanged and the answer says it was already there.
+- AC-19.4 Given a playlist of three songs, when the first is removed, then the other two are at positions 1 and 2.
+- AC-19.5 Given a member with 30 playlists, or a playlist with 200 songs, then creating or adding one more is refused with a message that says why.
+- AC-19.6 Given a reorder request that does not list exactly the playlist's current entries, then it is refused (`CONFLICT`) and the order is unchanged.
+- AC-19.7 Given an export, when it is restored into an empty database, then every playlist has its owner, songs, order and notes; a version 3 file restores with no playlists.
+
+**Not built:** recording practice or personal performances; sharing a playlist with bandmates; copying a playlist into an event; adding to a playlist from a Songbook row.

@@ -12,6 +12,8 @@ import { addExistingSongToEventAction } from '@/features/events/actions';
 import { listEventsInputSchema } from '@/features/events/validation';
 import { formatEventTime } from '@/lib/time/zoned';
 import { getBandProfile, getServiceCtx, requireMember } from '@/features/members';
+import { listPlaylists } from '@/features/playlists';
+import { addSongToPlaylistAction } from '@/features/playlists/actions';
 import {
   archiveSongAction,
   restoreSongAction,
@@ -59,12 +61,16 @@ export default async function SongPage({ params }: { params: Promise<{ id: strin
   const { actor } = await requireMember();
   const song = await loadSong(id);
   const eventCtx = await getServiceCtx();
-  const [upcoming, band] = await Promise.all([
+  const [upcoming, band, myPlaylists] = await Promise.all([
     song.archived
       ? null
       : listEvents(eventCtx, listEventsInputSchema.parse({ scope: 'upcoming', pageSize: 50 })),
     getBandProfile(eventCtx.db, actor.bandId),
+    // The member's own playlists (FR-19), each knowing whether it holds this song.
+    listPlaylists(eventCtx, { songId: song.id }),
   ]);
+  const holding = myPlaylists.filter((p) => p.hasSong);
+  const notHolding = myPlaylists.filter((p) => !p.hasSong);
   const addable = (upcoming?.items ?? []).filter((e) => e.status !== 'cancelled');
 
   const playDate = new Intl.DateTimeFormat('en-GB', {
@@ -305,6 +311,56 @@ export default async function SongPage({ params }: { params: Promise<{ id: strin
               ]}
             />
           )}
+        </Section>
+      )}
+
+      {(!song.archived || holding.length > 0) && (
+        <Section title="Your playlists" id="your-playlists" aside="Only you see these">
+          <div className="space-y-3">
+            {holding.length > 0 && (
+              <p className="text-sm">
+                <span className="text-muted-foreground">In </span>
+                {holding.map((p, index) => (
+                  <span key={p.id}>
+                    {index > 0 && <span className="text-muted-foreground">, </span>}
+                    <Link
+                      href={`/playlists/${p.id}`}
+                      className="font-medium underline underline-offset-4"
+                    >
+                      {p.name}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {!song.archived &&
+              (myPlaylists.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Keep your own lists of songs, for practice or your own gigs.{' '}
+                  <Link href="/playlists" className="font-medium text-foreground underline">
+                    Create a playlist
+                  </Link>{' '}
+                  to add this song to it.
+                </p>
+              ) : notHolding.length === 0 ? null : (
+                <ActionForm
+                  row
+                  variant="outline"
+                  action={addSongToPlaylistAction}
+                  hidden={{ songId: song.id }}
+                  submitLabel="Add to playlist"
+                  pendingLabel="Adding…"
+                  fields={[
+                    {
+                      name: 'playlistId',
+                      label: 'Playlist',
+                      type: 'select',
+                      options: notHolding.map((p) => ({ value: p.id, label: p.name })),
+                    },
+                  ]}
+                />
+              ))}
+          </div>
         </Section>
       )}
 

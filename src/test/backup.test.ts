@@ -11,6 +11,12 @@ import { addSetlistItem, castVote } from '@/features/events/setlist';
 import { createEvent, setEventStatus } from '@/features/events/service';
 import { createEventInputSchema, recordPerformanceInputSchema } from '@/features/events/validation';
 import { acceptInvite, createInvite, updateProfile } from '@/features/members/service';
+import {
+  addPlaylistSong,
+  createPlaylist,
+  getPlaylist,
+  setPlaylistItemNote,
+} from '@/features/playlists/service';
 import { archiveSong, createSong } from '@/features/songs/service';
 import { saveSongSheet } from '@/features/songs/sheet';
 import { createSongInputSchema, saveSongSheetInputSchema } from '@/features/songs/validation';
@@ -92,8 +98,17 @@ beforeAll(async () => {
     ctx(member),
     createEventInputSchema.parse({ name: 'Next rehearsal', startsAt: '2026-02-01T19:00' }),
   );
+  // Personal playlists (FR-19): one with songs and a note, one empty, each with its own owner.
+  const practice = await createPlaylist(ctx(member), { name: 'Bo practises' });
+  await addPlaylistSong(ctx(member), { playlistId: practice.id, songId: formula.id });
+  await addPlaylistSong(ctx(member), { playlistId: practice.id, songId: hotel.id });
+  const [firstEntry] = (await getPlaylist(ctx(member), { id: practice.id })).items;
+  await setPlaylistItemNote(ctx(member), { id: firstEntry!.id, note: 'Slowly' });
+  await createPlaylist(ctx(w.admin), { name: 'Ada alone' });
+
   outsider = await addOtherBand(w);
   await createSong(w.ctx(outsider), createSongInputSchema.parse({ title: 'Not in the export' }));
+  await createPlaylist(w.ctx(outsider), { name: 'Not in the export either' });
 });
 afterAll(async () => {
   await w.close();
@@ -103,7 +118,20 @@ describe('JSON export (FR-12, BR-12.1)', () => {
   it('matches the published schema and holds all band data', async () => {
     const data = await exportJson(w.ctx(w.admin));
     expect(exportSchema.safeParse(data).success).toBe(true);
-    expect(data.exportVersion).toBe(3);
+    expect(data.exportVersion).toBe(4);
+    // Every member's playlists are in the file, with their owner, order and notes.
+    expect(data.playlists.map((p) => p.name).sort()).toEqual(['Ada alone', 'Bo practises']);
+    const practice = data.playlists.find((p) => p.name === 'Bo practises');
+    expect(practice?.ownerId).toBe(member.userId);
+    expect(
+      data.playlistItems
+        .filter((i) => i.playlistId === practice?.id)
+        .map((i) => [i.position, data.songs.find((s) => s.id === i.songId)?.title, i.note]),
+    ).toEqual([
+      [1, '=HYPERLINK("http://evil.example","x")', 'Slowly'],
+      [2, 'Hotel California', null],
+    ]);
+    expect(JSON.stringify(data)).not.toContain('Not in the export');
     expect(data.songSheets).toHaveLength(1);
     expect(data.songSheets[0]).toMatchObject({
       songId: data.songs.find((s) => s.title === 'Hotel California')?.id,
@@ -257,6 +285,7 @@ describe('restore (BR-12.3)', () => {
       expect(summary).toMatchObject({
         songs: 3,
         songSheets: 1,
+        playlists: 2,
         events: 2,
         setlistItems: 2,
         votes: 2,
@@ -303,7 +332,8 @@ describe('restore (BR-12.3)', () => {
 
   it('rejects files it does not understand', async () => {
     expect(() => parseExport('not json')).toThrow(/not valid JSON/);
-    expect(() => parseExport('{"exportVersion":4}')).toThrow(/version 4/);
+    expect(() => parseExport('{"exportVersion":5}')).toThrow(/version 5/);
+    expect(() => parseExport('{"exportVersion":4}')).toThrow(/does not match/);
     expect(() => parseExport('{"exportVersion":3}')).toThrow(/does not match/);
     expect(() => parseExport('{"exportVersion":2}')).toThrow(/does not match/);
     expect(() => parseExport('null')).toThrow(/version undefined/);
@@ -399,6 +429,47 @@ describe('restore (BR-12.3)', () => {
     }
   });
 
+  it('still restores a version 3 file, which has no personal playlists', async () => {
+    const current = await collectExport(w.db, w.band, w.clock.now());
+    const v3: Record<string, unknown> = { ...current, exportVersion: 3 };
+    delete v3.playlists;
+    delete v3.playlistItems;
+    const parsed = parseExport(JSON.stringify(v3));
+    expect(parsed.exportVersion).toBe(EXPORT_VERSION);
+    expect(parsed.playlists).toEqual([]);
+    expect(parsed.playlistItems).toEqual([]);
+    expect(parsed.songSheets).toEqual(current.songSheets);
+    const fresh = await createTestDb();
+    try {
+      const summary = await restoreExport(fresh.db, parsed, {});
+      expect(summary).toMatchObject({ songs: current.songs.length, songSheets: 1, playlists: 0 });
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it('refuses a playlist without its owner, or an entry without its playlist', async () => {
+    const original = await collectExport(w.db, w.band, w.clock.now());
+    const noOwner = structuredClone(original);
+    noOwner.playlists[0]!.ownerId = 'nobody';
+    const noPlaylist = structuredClone(original);
+    noPlaylist.playlistItems[0]!.playlistId = '00000000-0000-4000-8000-000000000000';
+    const fresh = await createTestDb();
+    try {
+      for (const file of [noOwner, noPlaylist]) {
+        await expect(
+          restoreExport(fresh.db, file, { adminPassword: 'a brand new password' }),
+        ).rejects.toThrow(/playlist/);
+      }
+      const left = rowsOf<{ n: string }>(
+        await fresh.db.execute(sql`select count(*)::text as n from "user"`),
+      );
+      expect(left[0]?.n).toBe('0');
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it('refuses a file whose members have an invalid or repeated login ID', async () => {
     const original = await collectExport(w.db, w.band, w.clock.now());
     const repeated = structuredClone(original);
@@ -430,6 +501,7 @@ describe('restore (BR-12.3)', () => {
       events: [],
       setlistItems: [],
       votes: [],
+      playlistItems: [],
     };
     const fresh = await createTestDb();
     try {

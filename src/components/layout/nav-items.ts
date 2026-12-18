@@ -20,6 +20,8 @@ export function isActive(pathname: string, href: string): boolean {
 
 /** Secondary destinations: desktop sidebar, and the account menu on mobile (spec 03). */
 export const ACCOUNT_LINKS = [
+  // The member's own playlists (FR-19): personal, so beside Profile and not in the band's navigation.
+  { href: '/playlists', label: 'Playlists' },
   { href: '/members', label: 'Members' },
   { href: '/profile', label: 'Profile' },
   { href: '/help', label: 'Help' },

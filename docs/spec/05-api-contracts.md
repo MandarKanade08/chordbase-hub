@@ -80,6 +80,19 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 | `recordPerformance` | `{ id, status: 'planned'\|'played'\|'skipped', actualKey?, performanceNotes? }` | M | `{ item }`; sets `recorded_by/at` |
 | `addUnplannedPerformance` | `{ eventId, songId \| newSong, actualKey?, performanceNotes? }` | M | `{ item }` (`is_unplanned=true`, `played`) |
 
+### Personal playlists (FR-19)
+Auth `M*` = any member, and then only for the caller's **own** playlists: one that belongs to somebody else answers `NOT_FOUND` ([ADR-0024](../adr/0024-personal-playlists.md)).
+
+| Action | Input | Auth | Result / notes |
+|---|---|---|---|
+| `createPlaylist` | `{ name }` | M | `{ id, name }` · `CONFLICT` at 30 playlists |
+| `renamePlaylist` | `{ id, name }` | M* | `{ id, name }` |
+| `deletePlaylist` | `{ id }` | M* | `{}`; entries are deleted with it |
+| `addPlaylistSong` | `{ playlistId, songId }` | M* | `{ playlistId, playlistName, songId, alreadyInPlaylist }` · `NOT_FOUND` (song), `CONFLICT` (archived song, 200 songs) |
+| `removePlaylistSong` | `{ id }` (entry) | M* | `{ playlistId }`; later entries move up |
+| `setPlaylistItemNote` | `{ id, note? }` (blank clears) | M* | `{ playlistId }` |
+| `reorderPlaylist` | `{ playlistId, orderedItemIds }` | M* | new positions · `CONFLICT` when the list is not exactly the current entries |
+
 ### Band settings (FR-12)
 | Action | Input | Auth | Result |
 |---|---|---|---|
@@ -97,6 +110,8 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 | `getSong` | `{ id }` | song + stats + history | FR-03, 09 |
 | `listEvents` | `{ scope: 'upcoming'\|'past' }` | events with their song count | FR-06 |
 | `getEvent` | `{ id }` | event + ordered setlist items with song info, "played before", link URLs and each active member's vote | FR-04/07/08 |
+| `listPlaylists` | `{ songId? }` | the caller's own playlists by name: `{ id, name, songCount, hasSong }` | FR-19 |
+| `getPlaylist` | `{ id }` | the caller's own playlist with its entries in order and each song's links | FR-19 |
 | `listMembers` | — | members with picture, instruments and bio; login ID and email for admins only (+ pending invites for admin) | FR-02 |
 
 `SongListItem` = `{ id, title, artist, status, tags, genre, preferredKey, timesPlayed, lastPlayedAt, lastKey, archived }`.

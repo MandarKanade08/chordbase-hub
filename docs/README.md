@@ -3,7 +3,7 @@
 | Area | Document | Answers |
 |---|---|---|
 | **Spec** | [00 Overview and scope](spec/00-overview-and-scope.md) | Goals, non-goals, users, constraints, Definition of Done, changes vs. `idea.md`, glossary |
-| | [01 Functional requirements](spec/01-functional-requirements.md) | FR-01…FR-18 (FR-05, FR-11 retired) with user stories, rules, acceptance criteria |
+| | [01 Functional requirements](spec/01-functional-requirements.md) | FR-01…FR-19 (FR-05, FR-11 retired) with user stories, rules, acceptance criteria |
 | | [02 Non-functional requirements](spec/02-non-functional-requirements.md) | Cost, performance, security, accessibility, maintainability |
 | | [03 Screens and UX](spec/03-screens-and-ux.md) | Navigation (Home · Songbook · Events), routes, screen behaviour |
 | | [04 Data model](spec/04-data-model.md) | Tables, constraints, derived stats, normalisation |

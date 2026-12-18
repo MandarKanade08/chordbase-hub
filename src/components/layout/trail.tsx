@@ -65,6 +65,22 @@ export function TrailScope({ trail, children }: { trail: Trail; children: ReactN
   );
 }
 
+/**
+ * Forgets the trail. Shown on the pages before sign-in, so the list one member came from (which
+ * may be a private playlist, FR-19) is never offered to the next person who signs in on the same
+ * computer.
+ */
+export function ClearTrail() {
+  useEffect(() => {
+    try {
+      window.sessionStorage.removeItem(KEY);
+    } catch {
+      // Storage blocked: there is no trail to forget.
+    }
+  }, []);
+  return null;
+}
+
 const stepClass =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-9 md:min-w-9';
 

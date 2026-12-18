@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getEvent, setlistPlace, type SetlistPlace } from '@/features/events';
 import { getServiceCtx, requireMember } from '@/features/members';
+import { getPlaylist, playlistPlace } from '@/features/playlists';
 import { getSongSheet } from '@/features/songs';
 import type { PlaySetlist } from '@/features/songs/components/play-header';
 import { SheetMissing } from '@/features/songs/components/sheet-missing';
@@ -37,12 +38,48 @@ async function loadPlace(
   }
 }
 
+/**
+ * The same for one of the member's own playlists (`?list=…`, FR-19). Somebody else's playlist is
+ * "not found" to the service, so the sheet then stands alone and nothing about that playlist shows.
+ */
+async function loadPlaylistPlace(
+  ctx: Awaited<ReturnType<typeof getServiceCtx>>,
+  songId: string,
+  playlistId: string | undefined,
+): Promise<{ setlist: PlaySetlist; chordUrl: string | null } | null> {
+  // Stricter than `UUID`: text that only looks like an id must not reach the database.
+  if (!playlistId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(playlistId))
+    return null;
+  try {
+    const place = playlistPlace(await getPlaylist(ctx, { id: playlistId }), songId);
+    if (!place) return null;
+    return {
+      setlist: {
+        name: place.playlistName,
+        href: place.playlistHref,
+        position: place.position,
+        total: place.total,
+        previous: place.previous,
+        next: place.next,
+      },
+      chordUrl: place.item.song.chordUrl,
+    };
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'NOT_FOUND') return null;
+    throw error;
+  }
+}
+
 export default async function SheetPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ event?: string | string[]; item?: string | string[] }>;
+  searchParams: Promise<{
+    event?: string | string[];
+    item?: string | string[];
+    list?: string | string[];
+  }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -56,29 +93,35 @@ export default async function SheetPage({
     if (error instanceof DomainError && error.code === 'NOT_FOUND') notFound();
     throw error;
   }
+  // Where the sheet was opened from: an event's setlist, or else one of the member's playlists.
   const place = await loadPlace(ctx, id, first(query.event), first(query.item));
-  const setlist: PlaySetlist | undefined = place
+  const from: { setlist: PlaySetlist; chordUrl: string | null } | null = place
     ? {
-        name: place.eventName,
-        href: place.eventHref,
-        position: place.position,
-        total: place.total,
-        previous: place.previous,
-        next: place.next,
+        setlist: {
+          name: place.eventName,
+          href: place.eventHref,
+          position: place.position,
+          total: place.total,
+          previous: place.previous,
+          next: place.next,
+        },
+        chordUrl: place.item.song.chordUrl,
       }
-    : undefined;
+    : await loadPlaylistPlace(ctx, id, first(query.list));
+  const setlist = from?.setlist;
   const { song, sheet } = view;
 
   if (!sheet) {
-    // Stepping through a setlist: the song keeps its place and points to its chords elsewhere.
-    if (place && setlist) {
+    // Stepping through a setlist or playlist: the song keeps its place and points to its chords
+    // elsewhere.
+    if (from) {
       return (
         <SheetMissing
           songId={song.id}
           title={song.title}
           artist={song.artist}
-          chordUrl={place.item.song.chordUrl}
-          setlist={setlist}
+          chordUrl={from.chordUrl}
+          setlist={from.setlist}
         />
       );
     }

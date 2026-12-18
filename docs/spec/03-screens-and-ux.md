@@ -6,8 +6,8 @@ Status: Draft v0.3. Behaviour per screen, mapped to requirements. Visuals follow
 
 | Viewport | Pattern |
 |---|---|
-| Mobile (< 768 px) | Bottom bar, 3 items: **Home · Songbook · Events**. Members/profile/help/settings in a top-right avatar menu. A round **+** button docked at the end of the bottom bar (so it never covers the controls at the right edge of list rows) opens: *Add a song · Create an event*. |
-| Desktop (≥ 768 px) | Left sidebar with the same 3 items + secondary (Members, Profile, Help, Band settings for admin). **+ New** button in the header with the same two actions. |
+| Mobile (< 768 px) | Bottom bar, 3 items: **Home · Songbook · Events**. Playlists/members/profile/help/settings in a top-right avatar menu. A round **+** button docked at the end of the bottom bar (so it never covers the controls at the right edge of list rows) opens: *Add a song · Create an event*. |
+| Desktop (≥ 768 px) | Left sidebar with the same 3 items + secondary (Playlists, Members, Profile, Help, Band settings for admin). **+ New** button in the header with the same two actions. |
 
 Global rules: always show the band name; always provide a way to reach the next event (Home card, and a "Next: Friday Jam" chip in the header on desktop); every action shows success/error feedback within 1 s; dark and light themes (follows system).
 
@@ -26,6 +26,8 @@ Global rules: always show the band name; always provide a way to reach the next 
 | `/songs/[id]` | Song detail + history | FR-03, FR-09 | Member |
 | `/songs/[id]/sheet` | Chord sheet, play view: no navigation, auto-scroll | FR-18 | Member |
 | `/songs/[id]/sheet/edit` | Chord sheet editor with live preview | FR-18 | Member |
+| `/playlists` | The member's own playlists; create one | FR-19 | Member (own only) |
+| `/playlists/[id]` | One playlist: songs in order, add from the Songbook, rename, delete | FR-19 | Owner (anyone else: not found) |
 | `/events` | Upcoming / Past tabs | FR-06 | Member |
 | `/events/new` | Create event | FR-06 | Member |
 | `/events/[id]` | Event: setlist, votes, performance recording | FR-04, FR-06–FR-08 | Member |
@@ -64,6 +66,11 @@ Header (title, artist), link buttons (Chords / Lyrics / YouTube / Spotify; witho
 - **Editor** (inside the normal frame): a row of optional details (key, capo, tempo, note), a large plain text box in a fixed-width font that does not wrap, a character count, and beside it (below it on a phone) *How the band sees it*, updated while typing. One short help line explains `# Part`, `[Chorus]` and chord lines. **Save sheet** opens the play view; with the text emptied the button reads **Remove sheet**.
 - **Play view** (its own frame, nothing else on screen): a slim top bar with close, the song's title and **Edit**; the details; the sheet. A bar fixed to the bottom holds **Scroll / Pause**, slower and faster with the speed between them, smaller and larger text, and back to the top; every control keeps the 44 px tap target and all of them fit a 360 px wide phone. There is half a screen of space after the last line so it can travel up the screen.
 - The first button on the song page is **Chord sheet** (primary) when the song has one, otherwise **Write chord sheet**.
+
+### Playlists (`/playlists`, `/playlists/[id]`)
+- **My playlists:** the member's playlists by name with their song count, and one field to name a new one. The page says that only the member sees them.
+- **A playlist:** numbered rows with title, artist, the member's note and the same links as a setlist row (*Sheet* first); up and down buttons, and a panel per row for the note and *Remove from playlist*. **Play through** opens the first song in the play view. *Add songs* searches the Songbook by title or artist (ten matches, *Add* beside each, *In this playlist* for those already there) and points to *Add a song* for anything not in the Songbook. *Rename or delete* is a closed disclosure at the bottom; delete asks first.
+- **On a song's page:** *Your playlists* names the playlists that hold the song and adds it to another with one select and a button.
 
 ### Events (`/events`)
 Tabs **Upcoming** and **Past**. Event card: name, type, date, venue, status badge, number of songs. Create/edit in a form (name, type, date-time, venue, description).

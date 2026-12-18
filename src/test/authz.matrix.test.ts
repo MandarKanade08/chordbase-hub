@@ -12,6 +12,7 @@ import * as performance from '@/features/events/performance';
 import * as setlist from '@/features/events/setlist';
 import { createEventInputSchema, listEventsInputSchema } from '@/features/events/validation';
 import * as members from '@/features/members/service';
+import * as playlists from '@/features/playlists/service';
 import type { ServiceCtx } from '@/features/members/service';
 import * as songsService from '@/features/songs/service';
 import * as songSheet from '@/features/songs/sheet';
@@ -36,6 +37,7 @@ const SETTINGS_ENV = {
 const calls: Record<string, (ctx: ServiceCtx, other: Actor, songId: string) => Promise<unknown>> = {
   ...songCalls(),
   ...eventCalls(),
+  ...playlistCalls(),
   'members.setup': (ctx) =>
     members.setupBand(
       ctx,
@@ -130,6 +132,8 @@ async function snapshot(): Promise<string> {
       (select string_agg(role::text || active::text || coalesce(avatar,'') || coalesce(instruments,'') || coalesce(bio,''), ',' order by user_id) from band_members) as state,
       (select string_agg(name || username || email, ',' order by id) from "user") as names,
       (select string_agg(name || time_zone || member_limit, ',' order by id) from bands) as bands,
+      (select count(*) from playlists) as playlists,
+      (select count(*) from playlist_items) as playlist_items,
       (select count(*) from activity_events) as activity`);
   return JSON.stringify(rowsOf(result));
 }
@@ -252,5 +256,27 @@ function eventCalls() {
       performance.addUnplannedPerformance(e(ctx), { eventId: NOBODY, songId: id }),
     'votes.cast': (ctx: ServiceCtx) =>
       setlist.castVote(e(ctx), { setlistItemId: NOBODY, value: 'interested' }),
+  };
+}
+
+// Personal playlists. Every operation is open to any member, and then answers only for the
+// caller's own playlists: an id that is not theirs is NOT_FOUND, which the playlist service tests
+// cover caller by caller (ADR-0024).
+function playlistCalls() {
+  return {
+    'playlists.list': (ctx: ServiceCtx) => playlists.listPlaylists(ctx),
+    'playlists.get': (ctx: ServiceCtx) => playlists.getPlaylist(ctx, { id: NOBODY }),
+    'playlists.create': (ctx: ServiceCtx) =>
+      playlists.createPlaylist(ctx, { name: `Matrix list ${Math.random()}` }),
+    'playlists.rename': (ctx: ServiceCtx) =>
+      playlists.renamePlaylist(ctx, { id: NOBODY, name: 'Renamed' }),
+    'playlists.delete': (ctx: ServiceCtx) => playlists.deletePlaylist(ctx, { id: NOBODY }),
+    'playlists.addSong': (ctx: ServiceCtx, _o: Actor, id: string) =>
+      playlists.addPlaylistSong(ctx, { playlistId: NOBODY, songId: id }),
+    'playlists.removeSong': (ctx: ServiceCtx) => playlists.removePlaylistSong(ctx, { id: NOBODY }),
+    'playlists.setNote': (ctx: ServiceCtx) =>
+      playlists.setPlaylistItemNote(ctx, { id: NOBODY, note: 'x' }),
+    'playlists.reorder': (ctx: ServiceCtx) =>
+      playlists.reorderPlaylist(ctx, { playlistId: NOBODY, orderedItemIds: [] }),
   };
 }

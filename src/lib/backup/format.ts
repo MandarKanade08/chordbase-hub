@@ -9,8 +9,9 @@ import { SHEET_MAX_LENGTH } from '../music/sheet';
 
 // Version 2 (ADR-0020, ADR-0021): members gained `loginId`, an optional `email` and their profile;
 // songs lost `status` and gained `lyricsUrl`. Version 3 (ADR-0022): chord sheets (`songSheets`).
-// Version 1 and 2 files are still accepted by restore.
-export const EXPORT_VERSION = 3;
+// Version 4 (ADR-0024): members' personal playlists (`playlists`, `playlistItems`).
+// Version 1, 2 and 3 files are still accepted by restore.
+export const EXPORT_VERSION = 4;
 
 const isoDate = z.string().datetime({ offset: true });
 const nullableText = z.string().nullable();
@@ -136,6 +137,30 @@ export const exportSchema = z.object({
       setlistItemId: z.string().uuid(),
       userId: z.string(),
       value: z.enum(['interested', 'not_interested']),
+      createdAt: isoDate,
+      updatedAt: isoDate,
+    }),
+  ),
+  /**
+   * Members' personal playlists (FR-19). In the app only the owner sees them; they are in the file
+   * so that a restore does not lose them. One more reason to keep the file private.
+   */
+  playlists: z.array(
+    z.object({
+      id: z.string().uuid(),
+      ownerId: z.string(),
+      name: z.string().min(1).max(80),
+      createdAt: isoDate,
+      updatedAt: isoDate,
+    }),
+  ),
+  playlistItems: z.array(
+    z.object({
+      id: z.string().uuid(),
+      playlistId: z.string().uuid(),
+      songId: z.string().uuid(),
+      position: z.number().int().min(1),
+      note: z.string().max(200).nullable(),
       createdAt: isoDate,
       updatedAt: isoDate,
     }),
