@@ -25,7 +25,7 @@ async function main() {
     const summary = await restoreExport(handle.db, data, { adminPassword });
     console.log(
       `Restored (${handle.kind}): ${summary.members} members, ${summary.songs} songs, ${summary.events} events, ` +
-        `${summary.setlistItems} setlist entries, ${summary.votes} votes.`,
+        `${summary.setlistItems} setlist entries, ${summary.votes} votes, ${summary.playlists} personal playlists.`,
     );
     console.log(
       `Sign in with the login ID ${summary.signInLoginId ?? 'of an admin'} and the password you set.`,

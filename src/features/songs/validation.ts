@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LIMITS } from '@/config/app';
+import { DURATION_MAX_SECONDS, parseDuration } from '@/lib/music/duration';
 import { isValidKey } from '@/lib/music/key';
 import { SHEET_MAX_LENGTH, normalizeSheet } from '@/lib/music/sheet';
 import { blankToUndefined, optionalText } from '@/lib/zod-helpers';
@@ -46,6 +47,27 @@ const tagsSchema = z.preprocess(
     .max(10, 'Use at most 10 tags.'),
 );
 
+const DURATION_MESSAGE = 'Enter minutes and seconds, for example 3:45 (at most 2 hours).';
+
+/**
+ * A song's length (BR-03.13). A form posts text (`3:45`, or `4` for four minutes); code that
+ * already has seconds passes a number. Blank means "not known". The result is whole seconds.
+ */
+const optionalDuration = z.preprocess(
+  (value) => {
+    const given = blankToUndefined(value);
+    if (typeof given !== 'string') return given;
+    // Text that is not a length becomes NaN, which the number check below refuses.
+    return parseDuration(given) ?? Number.NaN;
+  },
+  z
+    .number({ message: DURATION_MESSAGE })
+    .int(DURATION_MESSAGE)
+    .min(1, DURATION_MESSAGE)
+    .max(DURATION_MAX_SECONDS, DURATION_MESSAGE)
+    .optional(),
+);
+
 /** The fields a member edits. */
 const songFields = {
   title: z.string().trim().min(1, 'Enter a title.').max(200, 'Use at most 200 characters.'),
@@ -60,6 +82,8 @@ const songFields = {
     blankToUndefined,
     z.string().trim().refine(isValidKey, 'Use a key like G, F#m or Bb.').optional(),
   ),
+  /** The song's length in seconds, typed as `3:45`. */
+  duration: optionalDuration,
   notes: optionalText(4000),
 };
 

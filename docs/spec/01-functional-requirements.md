@@ -20,12 +20,12 @@ Screens are in [03-screens-and-ux](03-screens-and-ux.md); data in [04-data-model
 | FR-10 | Home page | MVP |
 | FR-11 | ~~Rehearsal view~~ — withdrawn |
 | FR-12 | Band settings, archive/restore, data export | MVP |
-| FR-13 | Activity recording | MVP (recording) / P2 (feed UI) |
+| FR-13 | Activity recording, and the activity page for admins | MVP (recording); page built |
 | FR-14 | Song search and external metadata (MusicBrainz) | **MVP** |
-| FR-15 | PWA and offline setlist | P2 |
+| FR-15 | Installable app, and offline setlist | Install built; offline P2 |
 | FR-16 | Advanced Songbook filters and sorting | P2 (basic ones MVP, see FR-03) |
 | FR-17 | AI metadata and setlist recommendations | P3 |
-| FR-18 | Chord sheets: editor and play view with auto-scroll | **MVP** (stage 1 built; stages 2–3 planned) |
+| FR-18 | Chord sheets: editor and play view with auto-scroll | **MVP** (stages 1 and 2 built; offline planned) |
 
 ## Cross-cutting rules (apply to every FR)
 
@@ -111,7 +111,7 @@ Screens are in [03-screens-and-ux](03-screens-and-ux.md); data in [04-data-model
 **US-03.5** As admin, I archive and restore songs.
 **US-03.6** As a member, I find songs we have not played in 3 months, or have never played.
 
-**Fields** (title mandatory, everything else optional): title, artist, chords URL, YouTube URL, Spotify URL, genre, tags (free text, multiple), preferred key, status, notes.
+**Fields** (title mandatory, everything else optional): title, artist, chords URL, YouTube URL, Spotify URL, genre, tags (free text, multiple), preferred key, length, notes.
 **Derived (never manually edited):** added by, date added, last updated, times played, last played date, last played key ([FR-09](#fr-09-song-history-and-derived-stats--mvp)).
 
 **BR**
@@ -127,6 +127,7 @@ Screens are in [03-screens-and-ux](03-screens-and-ux.md); data in [04-data-model
 - BR-03.10 **Quick add from a chords link.** On *Add a song* a member can paste the address of a song page on the chord site. Title and artist are read from the text of the address itself (the site is not contacted); they and the address prefill the normal add form, where the member corrects them before saving. A collection such as "Misc Soundtrack" is not taken as the artist. Other addresses are refused with an explanation.
 - BR-03.11 **Lyrics link.** A song has an optional lyrics link beside its chords link, shown wherever the chords link is (song page, setlist rows; on list rows once a link is saved). Without one, *Find lyrics* opens a web search for the song name plus "lyrics" in a new tab; the app requests nothing itself.
 - BR-03.12 **Starter songbook.** The project carries one curated list of songs (name, artist where known, chords link, key, notes; each song once). An **admin** can add it to the band's Songbook in one step, under **Settings**, or the operator can run `npm run db:seed:songs`, which does the same for every band in the database as that band's first active admin. Only songs the band does not have yet are added, by the duplicate rule of BR-03.1 (archived songs count as present); it is all or nothing and leaves one line in the activity log. The list is public with the project, so it holds no names of people, no private documents and no lyrics. Nothing is added automatically: a band that never presses the button keeps an empty Songbook.
+- BR-03.13 **Song length.** A song can carry how long it runs. It is typed as minutes and seconds (`3:45`; a bare number is minutes; at most two hours), stored as whole seconds, optional, and cleared by saving the field empty. It is shown on the song's page and on setlist rows, is the last column of the Songbook CSV (written with hours, `0:03:45`, so that a spreadsheet reads a length of time and not a time of day), and adds up to the length of a setlist ([BR-07.8](#fr-07-setlists--mvp)) and of a playlist. An online result that knows a recording's length prefills it (BR-14.7). Songs that existed before this field have no length until a member gives one; nothing guesses it. The play view can pace its scroll by it (BR-18.12).
 
 **AC**
 - AC-03.1 Given a song "Perfect"/"Ed Sheeran" exists, when a member adds "perfect" / "ed sheeran" (or "Perfect (Live)"), then the duplicate prompt appears and no row is created until the member chooses.
@@ -140,6 +141,7 @@ Screens are in [03-screens-and-ux](03-screens-and-ux.md); data in [04-data-model
 - AC-03.9 Given "Kesariya" by "Pritam, Arijit Singh & Amitabh Bhattacharya" without a chords link, *Find chords* searches for `Kesariya` only (chords only), and the second link searches for `Kesariya Pritam`. A song without an artist has no second link.
 - AC-03.10 Given a song page, saving an address in *Chords link* or *Lyrics link* changes only that link; an address that is not `http(s)` is refused.
 - AC-03.11 Given an admin adds the starter songbook to a band that already has "Gerua" (in any spelling the duplicate rule matches, archived or not), every other song of the list is added once and "Gerua" is not added again; doing it a second time adds nothing. A Member gets `FORBIDDEN`.
+- AC-03.12 Given a member saves the length `3:45`, the song stores 225 seconds and shows `3:45`; saving the field empty clears it; `3:75`, `abc`, `0` or more than two hours is refused with an error on that field. Saving only a link (BR-03.8) leaves the length as it was.
 
 ## FR-04 Event song votes (view only) — MVP
 
@@ -182,10 +184,15 @@ Discussion threads belonged to the removed suggestions board. Deferred to the ba
 - BR-06.3 Marking an event **completed** is allowed any time; players typically record performances first (FR-08). Completing with items still `planned` prompts "Mark remaining as skipped?" (default: leave planned).
 - BR-06.4 Editing the date of a completed event changes the derived `played date` of its performances (documented behaviour).
 - BR-06.5 Each event has exactly one setlist, created implicitly (no empty-setlist row needed).
+- BR-06.6 **Starting from another list.** When creating an event a member can start its setlist as a copy of an earlier event's setlist (any event of the band, whatever its status) or of one of their **own** playlists ([FR-19](#fr-19-personal-playlists--after-mvp)). Copied: the songs in their order (a song that is there twice stays twice), for each the key last used there (the key played if one was recorded, else the planned key, else the song's preferred key) and the plan notes. Not copied: votes, played or skipped state, performance notes and, from a playlist, the member's private notes. Archived songs are left out. The event and its songs are created in one transaction and leave one line in the activity log, which names the earlier event but never a playlist. A playlist that is not the caller's is answered exactly like one that does not exist ([ADR-0024](../adr/0024-personal-playlists.md)). The event page offers *Use this setlist again* and a playlist's page *Create an event from this playlist*; both open the create form with that list chosen.
+- BR-06.7 **Taking an event out of the app.** The event page offers three things, none of which changes anything. **Copy setlist** puts plain text on the clipboard for the band's chat: the event's name, its date and time in the band's zone, the venue, the songs in order with artist and key (songs marked skipped are left out; the key played wins over the planned one), the number of songs with the length of the set (BR-07.8), and the address of the event. On a touch device **Share** hands the same text to the phone's share sheet. **Add to calendar** downloads the event as an iCalendar file (`/api/events/[id]/calendar`): its start, a length of one hour (the app stores no end time), venue, description, the same setlist text and the address; a cancelled event is marked cancelled. Text and file hold only what the event page shows: no votes, notes or members' names. The file is for members only, made on request and never stored, and the app itself sends nothing anywhere (NFR-13).
 
 **AC**
 - AC-06.1 Given a new event with a name and date, then it appears under Upcoming with status `planning` and an empty setlist.
 - AC-06.2 Given a completed event, it appears only under Past.
+- AC-06.3 Given event E1 with the songs [A (planned in G, played in A), B, C (archived since), A again], when a member creates E2 from E1, then E2 has [A in A, B, A] as planned songs without votes, E1 is unchanged, and one activity entry names E1.
+- AC-06.4 Given member M's playlist P, when another member or an admin creates an event from P, then the answer is the same validation error as for a list that does not exist and no event is created; when M does, the event has P's songs in order, and neither the event nor the activity log names P or carries its notes.
+- AC-06.5 Given an event named `Jam` followed by a line break and `ATTENDEE:x`, with a comma in its venue and three songs, the calendar file holds exactly one event whose name, place and description are escaped text, no line is longer than 75 bytes, and its start is the event's instant in UTC.
 
 ## FR-07 Setlists — MVP
 
@@ -199,10 +206,11 @@ Discussion threads belonged to the removed suggestions board. Deferred to the ba
 - BR-07.1 A setlist item references a Song; the same song may appear more than once in an event (e.g. reprise) — allowed, with a gentle warning.
 - BR-07.2 Order is an integer `position`; reorder is one transactional operation ([ADR-0014](../adr/0014-setlist-ordering.md)); positions are always contiguous `1..n`.
 - BR-07.3 Planned key defaults to the song's preferred key, otherwise empty. Keys follow the [key format](04-data-model.md#musical-key-format).
-- BR-07.4 Each item shows: position, title, artist, planned key, "played before (N×, last date)" or "new to stage", plan notes, **Chords / Lyrics / YouTube / Spotify buttons** (*Find chords* / *Find lyrics* while no link is saved, BR-03.9, BR-03.11) (new tab, `rel="noopener noreferrer"`, ≥ 44 px tap target), and each member's vote ([FR-04](#fr-04-event-song-votes-view-only--mvp)).
+- BR-07.4 Each item shows: position, title, artist, planned key, "played before (N×, last date)" or "new to stage", the song's length when it has one (BR-03.13), plan notes, **Chords / Lyrics / YouTube / Spotify buttons** (*Find chords* / *Find lyrics* while no link is saved, BR-03.9, BR-03.11) (new tab, `rel="noopener noreferrer"`, ≥ 44 px tap target), and each member's vote ([FR-04](#fr-04-event-song-votes-view-only--mvp)).
 - BR-07.5 Items can be added while the event is `planning` or `completed` (the last supports impromptu songs, FR-08). Not when `cancelled`.
 - BR-07.6 Removing an item from a setlist with status `planned` deletes the item; items already `played`/`skipped` cannot be removed (they are history) — set to `skipped` instead.
 - BR-07.7 *(retired, [ADR-0021](../adr/0021-remove-song-status.md))* There is no readiness summary. Event cards and the event page show the number of songs in the setlist.
+- BR-07.8 **Length of a set.** Where songs have a length (BR-03.13) the event page shows their sum beside the number of songs, rounded to minutes: "8 songs · 34 min". Songs marked skipped do not count; a song that is on the setlist twice counts twice. While some songs have no length the sum is a lower bound and says so ("over 34 min"); when none has one, nothing is shown. Derived on every read, never stored. A playlist shows the same sum for its songs.
 
 **AC**
 - AC-07.1 Given items [A,B,C], moving C to position 1 yields [C,A,B] with positions 1,2,3, in one transaction; a failure leaves the original order.
@@ -212,6 +220,7 @@ Discussion threads belonged to the removed suggestions board. Deferred to the ba
 - AC-07.5 Given a song in two events, deleting/removing it from one leaves the other and its history intact.
 - AC-07.6 Given a MusicBrainz candidate not in the Songbook is added to a setlist, then one song row (status `New`, with `external_id`) and one setlist item exist, created in one transaction; a failure creates neither.
 - AC-07.7 Given a setlist item with a chords URL, its row contains a link whose `href` equals the stored URL.
+- AC-07.8 Given a setlist of songs of 4:00, 5:00, no length and 4:00 again, the page shows "4 songs · over 13 min"; after the first is marked skipped, "over 9 min"; with every counted song's length known, the plain total.
 
 ## FR-08 Performance tracking — MVP
 
@@ -272,18 +281,25 @@ Removed from scope. Chord/YouTube/Spotify links, planned key and plan notes are 
 **Admin only:** rename band; time zone; member limit; view archived songs/events and restore them; **Export** all band data as a single JSON file and the Songbook + performances as CSV.
 
 **BR**
-- BR-12.1 Export includes songs, their chord sheets (FR-18), events, setlist items (with their votes), every member's personal playlists (FR-19), members (name, login ID, email if any, picture, instruments, bio, role, active — no password data, no tokens; the login ID is what a restore needs to let people sign in again). Schema-versioned (`exportVersion`, now 4); `db:restore` still accepts version 1, 2 and 3 files (members of a version 1 file get login IDs from their emails; older files have no chord sheets or no playlists). The metadata cache is not exported.
+- BR-12.1 Export includes songs (with their length), their chord sheets (FR-18), events, setlist items (with their votes), every member's personal playlists (FR-19), members (name, login ID, email if any, picture, instruments, bio, role, active — no password data, no tokens; the login ID is what a restore needs to let people sign in again). Schema-versioned (`exportVersion`, now 5); `db:restore` still accepts version 1 to 4 files (members of a version 1 file get login IDs from their emails; older files have no chord sheets, no playlists or no song lengths, and restore as such). The metadata cache is not exported.
 - BR-12.2 Export is generated on demand, streamed to the admin, and not stored.
 - BR-12.3 There is no import UI. Restore is an operator CLI (`npm run db:restore -- export.json`, M6) that loads an export into an **empty** database after migrations; it refuses to run on a non-empty one. The first active admin gets the password given in `RESTORE_ADMIN_PASSWORD`; other members receive reset links from the Members page. See [deployment guide](../guides/deployment.md#backup-and-restore).
 
 **AC** Given a Member, the export route returns 403. Given admin, the JSON validates against the published export schema and contains no `password`/`token` fields.
 
-## FR-13 Activity recording — MVP (record) / P2 (feed UI)
+## FR-13 Activity recording and the activity page — MVP (record), page built
 
 Every significant mutation appends an `activity_events` row: actor, verb, entity type/id, summary text snapshot, timestamp. Verbs include: `song.added`, `song.updated`, `vote.cast`, `event.created`, `event.status_changed`, `setlist.item_added`, `setlist.reordered`, `performance.status_changed`, `performance.updated`, `performance.added_unplanned`, `member.joined` (also `song.starter_added`, `song.sheet_saved`, `song.sheet_removed`, `vote.cleared`, `setlist.item_updated`, `setlist.item_removed`, `member.role_changed`, `member.deactivated`, `member.reactivated`, `band.updated`, `export.downloaded`).
-P2 shows a chronological feed on Home ("Arjun added a song"). The recorder is part of the service layer so new features inherit it ([ADR-0007](../adr/0007-feature-module-architecture.md)).
+The recorder is part of the service layer so new features inherit it ([ADR-0007](../adr/0007-feature-module-architecture.md)).
 
-**AC** Given a vote is cast, an `activity_events` row is written in the same transaction.
+- BR-13.1 **Activity page** ([ADR-0027](../adr/0027-activity-page-for-admins.md)). Admins have a page, **Activity**, that lists the log newest first: the time in the band's zone, grouped by day, and the sentence written when it happened ("Bo added Hotel California to Friday Jam"). An entry about a song or an event links to it. The list can be narrowed to songs, events (with setlists and performances), votes, members, or settings (band settings, the online search contact, export downloads), and shows 50 entries a page.
+- BR-13.2 **Admins only, read only.** The page and its operation are refused to members (`FORBIDDEN`): the log names who voted how, who changed a role and who downloaded a backup, which is for whoever looks after the band. It shows the caller's band only. Looking at it writes nothing.
+- BR-13.3 The log holds everything recorded since the first release, so the page shows that history from the day it ships; no migration is needed. Personal playlists never appear, because nothing about them is logged (BR-19.8). A feed on Home for all members is not built.
+
+**AC**
+- AC-13.1 Given a vote is cast, an `activity_events` row is written in the same transaction.
+- AC-13.2 Given a member, listing the activity returns `FORBIDDEN`; given an admin of band A, no entry of band B is returned.
+- AC-13.3 Given seven entries and three to a page, the three pages hold each entry exactly once, newest first, also when several entries were written at the same instant.
 
 ## FR-14 Song search and external metadata (MusicBrainz) — MVP
 
@@ -297,24 +313,28 @@ P2 shows a chronological feed on Home ("Arjun added a song"). The recorder is pa
 - BR-14.3 **Server-side only.** The browser never calls MusicBrainz. A Server Action (`searchSongMetadata`) calls it through the `SongMetadataProvider` interface ([ADR-0009](../adr/0009-metadata-provider-interface.md), [ADR-0017](../adr/0017-musicbrainz-search-in-mvp.md)).
 - BR-14.4 **Politeness and limits.** At most 1 outbound request per second per server instance, 10 online searches per member per minute, and results cached in the database for 7 days by normalised query (`metadata_cache`), so repeated searches cost no outbound calls. Requests carry `User-Agent: ChordBaseHub/<version> (<contact>)`, where `<contact>` is a web address or email address of the owner's choosing: env `MUSICBRAINZ_CONTACT` when it holds a real value, otherwise the value an admin saved under **Settings** (BR-14.10). Placeholder values are ignored.
 - BR-14.5 **Privacy.** Only the query text is sent to MusicBrainz. No member, band or session data is ever included.
-- BR-14.6 **Results.** Up to 8 candidates, identical normalised (title, artist) pairs collapsed, showing title, artist, earliest release year when available, and the label "MusicBrainz". A candidate that matches a Songbook song (same duplicate rules as BR-03.1) is shown as "In Songbook" and selecting it uses the existing song.
-- BR-14.7 **Candidates are proposals.** Selecting one only prefills title, artist and (if supplied) genre, and keeps `external_source`/`external_id` (the MusicBrainz recording id) as an informational reference. Nothing is saved until the member confirms; every field stays editable. Chords links remain user-pasted (no scraping).
-- BR-14.8 **Fail soft.** Timeout (3 s), HTTP 429/503, or network error → "Online search unavailable — add it manually", logged without PII, one retry with backoff at most, and a 60 s circuit breaker (opens after 2 failed searches in a row) so a failing provider is not hammered.
+- BR-14.6 **Results.** Up to 8 candidates, identical normalised (title, artist) pairs collapsed, showing title, artist, earliest release year and the recording's length when available, and the label "MusicBrainz". A candidate that matches a Songbook song (same duplicate rules as BR-03.1) is shown as "In Songbook" and selecting it uses the existing song.
+- BR-14.7 **Candidates are proposals.** Selecting one only prefills title, artist and (if supplied) genre and length, and keeps `external_source`/`external_id` (the MusicBrainz recording id) as an informational reference. Nothing is saved until the member confirms; every field stays editable. Chords links remain user-pasted (no scraping).
+- BR-14.8 **Fail soft, and say why.** Timeout (3 s), HTTP 429/503, or network error → the add-song screen says that online search is not working **and the reason**, in one sentence: no answer in time; a secure connection refused because the network the app runs on presents a certificate it does not trust (a network that inspects traffic); the address not found; no connection; the provider limiting requests, busy, refusing the request or answering with an error; an answer the app cannot read; or the search paused by the circuit breaker, with the failure that caused the pause. A short technical code (`HTTP 503`, `SELF_SIGNED_CERT_IN_CHAIN`) is shown beside it for whoever runs the app. The reason never contains the search text, member data, or an error's own message. Adding by hand stays available and nothing typed is lost. Logged without PII, one retry with backoff at most, and a 60 s circuit breaker (opens after 2 failed searches in a row) so a failing provider is not hammered.
 - BR-14.9 **Switch off.** `MUSIC_SEARCH_PROVIDER=none` disables online search; everything else keeps working.
 - BR-14.10 **Contact not set up.** With no real contact from the environment or Settings, online search does not run: the add-song screen says it is not set up (admins get a link to Settings, members are told to ask an admin) and manual entry works as usual. Only admins can read or change the saved contact; changes are recorded in the activity log without the value.
 
 **AC**
 - AC-14.1 Given the provider returns 3 recordings, one of which matches an existing Songbook song, the matching one is labelled "In Songbook" and choosing it creates no new song row.
-- AC-14.2 Given the provider times out, the add-song form remains usable and shows the unavailable message; no error page.
+- AC-14.2 Given the provider times out, the add-song form remains usable and shows that online search is not working, with the reason; no error page.
 - AC-14.3 Given the same query twice within 7 days, the provider is called once (second served from cache).
 - AC-14.4 Given 11 searches within a minute by one member, the 11th returns `RATE_LIMITED` without calling the provider.
 - AC-14.5 Given a selected candidate, nothing is persisted until Save, and the saved song has the edited values plus `external_id`.
 - AC-14.7 Given no contact in the environment or Settings, searching returns `not_configured` and the provider is never called; after an admin saves a valid contact the next search runs. A placeholder or malformed contact is rejected with a field error.
 - AC-14.6 Given any outbound request, its URL and headers contain no member, band or session data and the User-Agent matches the configured format.
+- AC-14.8 Given the network presents a certificate the server does not trust, the result is `unavailable` with the reason `certificate`, a sentence that names the provider, and the code `SELF_SIGNED_CERT_IN_CHAIN`. Given an error whose own message holds a file path, the reason carries neither that message nor the path. Given two failures in a row, the third search makes no request and its reason says the search is paused and what failed.
 
-## FR-15 PWA and offline — P2
+## FR-15 Installable app and offline — install built, offline P2
 
-Installable PWA; cache the next event's setlist for offline viewing; optional in-app "event this week" badge. No email or push notifications.
+- BR-15.1 **Installable** ([ADR-0026](../adr/0026-installable-web-app.md)). The site carries a web app manifest and its own icons, drawn for the app and served by it. A phone or a computer can keep the site on its home screen or among its apps; opened from there it starts on Home, without the browser's bars, under the name *ChordBase Hub*. The manifest and the icons can be read without signing in and say nothing about the band; every page still needs a session.
+- BR-15.2 **Not offline yet.** There is no service worker: the installed app needs a connection exactly as the site in a browser does. Keeping the next event's setlist and sheets on the device for offline use stays Phase 2, as does an optional in-app "event this week" badge. No email or push notifications.
+
+**AC** AC-15.1 Given the manifest, every icon it names exists with the size it states, `start_url` is `/home` and `display` is `standalone`.
 
 ## FR-16 Advanced filters — P2
 
@@ -354,7 +374,16 @@ Decision and reasoning: [ADR-0022](../adr/0022-in-app-chord-sheets.md).
 
 - BR-18.10 **Transpose.** In the play view a sheet with at least one chord line can be moved up or down by up to 11 semitones, and back to *as written*. Only chord lines move (root and slash bass; the rest of the chord is kept); words, headings and labels stay as typed, so a chord written inside a line of words does not move. Chords keep their column above the words: the spaces after a chord give or take the difference when its name gets longer or shorter, and two chords never run together. The key shown above the sheet moves with it. When the sheet has a key the chords are spelled for the key it lands in (flats in flat keys, sharps in sharp keys); without one each chord keeps its own sharps or flats. Capo and tempo are shown as written. The choice is remembered per song **on the device**; the stored sheet never changes.
 
-**Planned next** (not built): stage 2, chord-aware help: "finish in mm:ss" pacing, ChordPro input; transpose is built (BR-18.10). Stage 3: offline use (with FR-15); stepping through an event's setlist is built (BR-18.9).
+- BR-18.11 **Wrapped lines** ([ADR-0025](../adr/0025-wrapped-sheets-and-chordpro.md)). The play view has a switch, **Wrap lines**. Off, the sheet is shown as typed (BR-18.4). On, lines break at the edge of the screen instead of scrolling sideways: a line of chords directly above a line of words becomes one line of words with each chord over the place it was typed above; a word, with its chords, stays in one piece; a chord typed over the gap between two words, or beyond the end of the words, keeps its distance and is a piece of its own, so a row of chords after a short line of words breaks between the chords; a chord wider than the word under it takes the following words along, so the words keep their spacing. Lines whose layout is the point (tablature, bar grids) never wrap and scroll sideways on their own. A letter with its marks (an accent, a Devanagari vowel sign) counts as one place. The choice is remembered **on the device** for all sheets; until a member chooses, it is on for screens narrower than 640 px and off otherwise. The stored sheet never changes.
+- BR-18.12 **Fit to the song.** When the song has a length (BR-03.13) the play view offers **Fit to m:ss**: the scroll then moves at the speed that takes the sheet from its top to its end in the song's length, whatever the text size or the wrapping, and the speed buttons rest. Remembered per song on the device.
+- BR-18.13 **ChordPro.** A sheet, or any line of it, may be written or pasted in ChordPro: chords in square brackets inside the words (`[Am]Hello [G]world`) are shown above the place they stand at, wrap with their word and are transposed like any chord; brackets that hold something other than a chord stay in the words (a bar line, a repeat such as `x2` or `N.C.` in brackets is kept with the chords). Of the directives, `{title}` is a heading, `{subtitle}` and `{artist}` a line of text, `{comment}` (also `c`, `ci`, `cb`) and the section starts (`{start_of_chorus}`, `{soc}`, the same for verse, bridge, tab and grid, and `{chorus}`) are labels; section ends and directives about the song or the printed page (`{key}`, `{capo}`, `{tempo}`, `{define}`, fonts, columns…) show nothing. In the editor a stated key, capo and tempo fill those fields while they are still empty. Braces the reader does not know stay visible as typed, like every other line it does not know; so does a directive that needs a value and has none, which is why a chord a member put in braces (`{C}`) never disappears. Directives are read in one pass over the line, like the rest of the parser (NFR-08). No library: the reader is part of the project's own parser.
+
+- AC-18.8 Given a sheet 3 400 px taller than the screen and a song of 3:45, when the scroll runs fitted to the song for 225 seconds, then the page has moved 3 400 px (within one pixel), at 5 to 144 frames per second.
+- AC-18.9 Given `Am          G` typed above `first line of words`, wrapped, `G` is attached to the `f` of "of" and "of" stays in one piece; not wrapped, the two lines are shown as typed.
+- AC-18.10 Given `[Am]Hello [G]world` moved up two semitones, the line shows `Bm` over "Hello" and `A` over "world". Given `{key: G}`, `{capo: 2}` and `{tempo: 96}` pasted into an empty editor, the three fields hold G, fret 2 and 96, and the three lines are not part of the sheet as shown.
+- AC-18.11 Given the sheets a band stored before this change, every line of them is read as the same kind as before (heading, label, chords, words).
+
+**Built since stage 1:** stepping through a setlist (BR-18.9), transpose (BR-18.10), wrapped lines (BR-18.11), fitting the scroll to the song (BR-18.12) and ChordPro (BR-18.13). **Planned next** (not built): offline use (with FR-15).
 
 ## FR-19 Personal playlists — after MVP
 
@@ -375,7 +404,7 @@ Decision and reasoning: [ADR-0024](../adr/0024-personal-playlists.md).
 - BR-19.9 A deactivated member's playlists are kept and are theirs again when they are reactivated (BR-02.4).
 - BR-19.10 The JSON export contains every member's playlists so that a restore keeps them (BR-12.1). The export text says so; the file is to be kept private.
 
-**Where it shows.** *Playlists* in the account links (beside Members and Profile). On a song's page, *Your playlists* lists the member's playlists that hold the song and adds it to another.
+**Where it shows.** *Playlists* in the account links (beside Members and Profile). On a song's page, *Your playlists* lists the member's playlists that hold the song and adds it to another. A playlist's page shows the length of its songs added up (BR-07.8) and offers *Create an event from this playlist* (BR-06.6), which is the owner's own step: the band then sees the songs of that event, never the playlist.
 
 - AC-19.1 Given member A's playlist, when member B, an admin or a member of another band reads, renames, deletes, reorders it, adds to it, or removes or annotates one of its entries, then the answer is `NOT_FOUND` and nothing changes.
 - AC-19.2 Given a song in a playlist that was never played at an event, then its page and the Songbook show zero plays.
@@ -385,4 +414,4 @@ Decision and reasoning: [ADR-0024](../adr/0024-personal-playlists.md).
 - AC-19.6 Given a reorder request that does not list exactly the playlist's current entries, then it is refused (`CONFLICT`) and the order is unchanged.
 - AC-19.7 Given an export, when it is restored into an empty database, then every playlist has its owner, songs, order and notes; a version 3 file restores with no playlists.
 
-**Not built:** recording practice or personal performances; sharing a playlist with bandmates; copying a playlist into an event; adding to a playlist from a Songbook row.
+**Not built:** recording practice or personal performances; sharing a playlist with bandmates; adding a playlist's songs to an event that already exists (a new event can start from one, BR-06.6); adding to a playlist from a Songbook row.

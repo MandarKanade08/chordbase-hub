@@ -13,6 +13,8 @@ type NewSong = {
   title: string;
   artist?: string;
   genre?: string;
+  /** Seconds, as the online result gave it. */
+  duration?: number;
   externalSource?: string;
   externalId?: string;
   confirmNotDuplicate?: string;
@@ -119,6 +121,7 @@ export function AddToEvent({
                 title: c.title,
                 artist: c.artist,
                 genre: c.genre,
+                duration: c.durationSeconds,
                 externalSource: c.source,
                 externalId: c.externalId,
               },

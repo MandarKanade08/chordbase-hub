@@ -36,6 +36,8 @@ export interface SongSheetView {
     title: string;
     artist: string | null;
     preferredKey: string | null;
+    /** Length in seconds, for the play view's "fit to the song" pace; `null` = not known. */
+    durationSeconds: number | null;
     archived: boolean;
   };
   /** `null` while nobody has written a sheet for this song. */
@@ -49,6 +51,7 @@ async function loadSongOfBand(db: Db, bandId: string, songId: string) {
       title: songs.title,
       artist: songs.artist,
       preferredKey: songs.preferredKey,
+      durationSeconds: songs.durationSeconds,
       archivedAt: songs.archivedAt,
     })
     .from(songs)
@@ -77,6 +80,7 @@ export async function getSongSheet(
       title: song.title,
       artist: song.artist,
       preferredKey: song.preferredKey,
+      durationSeconds: song.durationSeconds,
       archived: song.archivedAt !== null,
     },
     sheet: row

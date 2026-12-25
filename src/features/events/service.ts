@@ -1,16 +1,19 @@
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { getBandProfile, listMembers } from '@/features/members';
+import { getPlaylist } from '@/features/playlists';
 import { getSongBriefs, type SongBrief } from '@/features/songs';
 import { recordActivity } from '@/lib/activity';
 import { getUserSummaries } from '@/lib/auth/accounts';
 import { requireActor, type Actor } from '@/lib/authz';
 import type { Db } from '@/lib/db/types';
+import { sumDurations, type DurationTotal } from '@/lib/music/duration';
 import { DomainError } from '@/lib/result';
 import { utcToZonedInput, zonedToUtc } from '@/lib/time/zoned';
 import { OPS, type EventsCtx } from './ops';
 import { events, setlistItemVotes, setlistItems, type EventRow } from './schema';
 import {
   EVENT_STATUSES,
+  type CopySource,
   type CreateEventInput,
   type EventStatus,
   type EventType,
@@ -83,6 +86,8 @@ export interface EventDetail extends EventSummary {
   updatedByName: string;
   updatedAt: Date;
   setlist: SetlistItemView[];
+  /** The lengths of the songs that are not skipped, added up (BR-07.8). */
+  setLength: DurationTotal;
 }
 
 /** The votes of one item: a chip per active member, plus counts and the caller's own vote (BR-04.5). */
@@ -130,8 +135,95 @@ function toLocal(input: string, timeZone: string): Date {
   return instant;
 }
 
+// ---- Starting a setlist from another list (BR-06.6) -------------------------------------------
+
+interface SetlistSeed {
+  /** How the activity log names where the songs came from; `null` for a private playlist. */
+  sourceName: string | null;
+  entries: { songId: string; plannedKey: string | null; planNotes: string | null }[];
+}
+
+const SOURCE_GONE = 'That list is no longer there. Choose another, or start with an empty setlist.';
+
+/**
+ * The songs a new event starts with: those of an earlier event of the band, or of one of the
+ * caller's own playlists, in their order. Archived songs are left out, as they cannot be added to
+ * a setlist by hand either. Read on the transaction's connection, so the copy and the new event
+ * see the same state.
+ */
+async function loadSeed(
+  ctx: EventsCtx,
+  db: Db,
+  actor: Actor,
+  source: CopySource,
+): Promise<SetlistSeed> {
+  const gone = () =>
+    new DomainError('VALIDATION', SOURCE_GONE, { fieldErrors: { copyFrom: [SOURCE_GONE] } });
+
+  if (source.kind === 'playlist') {
+    // The playlist service answers only for the caller's own playlists (ADR-0024): somebody
+    // else's is "not found", so a member can never copy, or learn of, another member's list.
+    let playlist;
+    try {
+      playlist = await getPlaylist({ db, clock: ctx.clock, actor }, { id: source.id });
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'NOT_FOUND') throw gone();
+      throw error;
+    }
+    return {
+      // A playlist's name is private and must not reach the band's activity log.
+      sourceName: null,
+      entries: playlist.items
+        .filter((item) => !item.song.archived)
+        // The member's notes on a playlist entry are private too, so they are not carried over.
+        .map((item) => ({
+          songId: item.song.id,
+          plannedKey: item.song.preferredKey,
+          planNotes: null,
+        })),
+    };
+  }
+
+  const [origin] = await db
+    .select({ id: events.id, name: events.name })
+    .from(events)
+    .where(and(eq(events.bandId, actor.bandId), eq(events.id, source.id)))
+    .limit(1);
+  if (!origin) throw gone();
+  const items = await db
+    .select()
+    .from(setlistItems)
+    .where(and(eq(setlistItems.bandId, actor.bandId), eq(setlistItems.eventId, origin.id)))
+    .orderBy(asc(setlistItems.position));
+  const briefs = await getSongBriefs(
+    db,
+    actor.bandId,
+    items.map((i) => i.songId),
+  );
+  return {
+    sourceName: origin.name,
+    entries: items.flatMap((item) => {
+      const song = briefs.get(item.songId);
+      if (!song || song.archived) return [];
+      return [
+        {
+          songId: item.songId,
+          // The key last used there: the one played if that was recorded, else the planned one.
+          plannedKey: item.actualKey ?? item.plannedKey ?? song.preferredKey,
+          planNotes: item.planNotes,
+        },
+      ];
+    }),
+  };
+}
+
 // ---- Commands --------------------------------------------------------------------------------
 
+/**
+ * Create an event. With `copyFrom` its setlist starts as a copy of an earlier event's or of one
+ * of the caller's playlists (BR-06.6): songs, order, keys and plan notes. Votes, what was played
+ * and performance notes belong to the original and are not copied. All in one transaction.
+ */
 export async function createEvent(ctx: EventsCtx, input: CreateEventInput): Promise<EventRow> {
   const actor = requireActor(ctx.actor, OPS.create.role);
   const { timeZone } = await getBandProfile(ctx.db, actor.bandId);
@@ -139,6 +231,7 @@ export async function createEvent(ctx: EventsCtx, input: CreateEventInput): Prom
   const now = ctx.clock.now();
   return ctx.db.transaction(async (tx) => {
     const db = tx as unknown as Db;
+    const seed = input.copyFrom ? await loadSeed(ctx, db, actor, input.copyFrom) : null;
     const [row] = await db
       .insert(events)
       .values({
@@ -155,11 +248,34 @@ export async function createEvent(ctx: EventsCtx, input: CreateEventInput): Prom
       })
       .returning();
     if (!row) throw new Error('event was not created');
+    const copied = seed?.entries.length ?? 0;
+    if (seed && copied > 0) {
+      await db.insert(setlistItems).values(
+        seed.entries.map((entry, index) => ({
+          bandId: actor.bandId,
+          eventId: row.id,
+          songId: entry.songId,
+          position: index + 1,
+          plannedKey: entry.plannedKey,
+          planNotes: entry.planNotes,
+          createdBy: actor.userId,
+          createdAt: now,
+          updatedBy: actor.userId,
+          updatedAt: now,
+        })),
+      );
+    }
+    const songs = `${copied} song${copied === 1 ? '' : 's'}`;
     await recordActivity(db, ctx.clock, actor, {
       verb: 'event.created',
       entityType: 'event',
       entityId: row.id,
-      summary: (name) => `${name} created ${row.name}`,
+      summary: (name) =>
+        copied === 0
+          ? `${name} created ${row.name}`
+          : seed?.sourceName
+            ? `${name} created ${row.name} with the setlist of ${seed.sourceName} (${songs})`
+            : `${name} created ${row.name} with ${songs}`,
     });
     return row;
   });
@@ -544,5 +660,8 @@ export async function getEvent(ctx: EventsCtx, input: { id: string }): Promise<E
     updatedAt: row.updatedAt,
     itemCount: items.length,
     setlist,
+    setLength: sumDurations(
+      setlist.filter((item) => item.status !== 'skipped').map((item) => item.song.durationSeconds),
+    ),
   };
 }

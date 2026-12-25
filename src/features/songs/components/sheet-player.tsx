@@ -1,11 +1,13 @@
 'use client';
 
-import { ArrowUp, Minus, Pause, Play, Plus } from 'lucide-react';
+import { ArrowUp, Check, Minus, Pause, Play, Plus, Timer } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { SCROLL_SPEEDS, scrollStep, startScroll } from '@/lib/music/autoscroll';
-import type { SheetLine } from '@/lib/music/sheet';
+import { SCROLL_SPEEDS, fitSpeed, scrollStep, startScroll } from '@/lib/music/autoscroll';
+import { formatDuration } from '@/lib/music/duration';
+import { pairLines, type SheetLine } from '@/lib/music/sheet';
 import { TRANSPOSE_MAX, transposeKey, transposeSheet } from '@/lib/music/transpose';
+import { cn } from '@/lib/utils';
 import { PlayHeader, type PlaySetlist } from './play-header';
 import { SheetDetails, SheetLines, type SheetDetailValues } from './sheet-lines';
 
@@ -64,11 +66,32 @@ function useStoredIndex(key: string, fallback: number, max: number) {
   return [value, change] as const;
 }
 
+// Phones get wrapped lines until the member chooses otherwise (BR-18.11): a line wider than the
+// screen cannot be scrolled sideways with both hands on an instrument.
+const NARROW_SCREEN = '(max-width: 639px)';
+
+function subscribeNarrow(listener: () => void): () => void {
+  const query = window.matchMedia(NARROW_SCREEN);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
+/** False on the server and for the first client render, so both render the same. */
+function useNarrowScreen(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => window.matchMedia(NARROW_SCREEN).matches,
+    () => false,
+  );
+}
+
 interface Props {
   songId: string;
   title: string;
   artist: string | null;
   details: SheetDetailValues;
+  /** The song's length in seconds, when the band noted one: offers "fit to the song" (BR-18.12). */
+  durationSeconds: number | null;
   lines: SheetLine[];
   /** e.g. "Bo, 12 Dec 2026". */
   lastChanged: string;
@@ -86,6 +109,7 @@ export function SheetPlayer({
   title,
   artist,
   details,
+  durationSeconds,
   lines,
   lastChanged,
   setlist,
@@ -109,24 +133,42 @@ export function SheetPlayer({
     TRANSPOSE_MAX * 2,
   );
   const shift = shiftIndex - TRANSPOSE_MAX;
-  const shownLines = useMemo(
+  // Wrapped lines (BR-18.11), one choice for every sheet on this device: on by default on a
+  // phone, off on a wide screen, and whatever the member chose once they have chosen.
+  const narrow = useNarrowScreen();
+  const [wrapIndex, changeWrap] = useStoredIndex('chordbase.sheet.wrap', narrow ? 1 : 0, 1);
+  const wrap = wrapIndex === 1;
+  // The pace (BR-18.12), per song like the speed: 0 = the chosen speed, 1 = fit to the song.
+  const [paceIndex, changePace] = useStoredIndex(`chordbase.sheet.pace.${songId}`, 0, 1);
+  const fit = durationSeconds !== null && paceIndex === 1;
+
+  const transposed = useMemo(
     () => transposeSheet(lines, shift, details.key),
     [lines, shift, details.key],
   );
+  // Wrapping pairs each line of chords with the words under it, after transposing: the chords
+  // are attached where they stand once they have moved.
+  const shownLines = useMemo(() => (wrap ? pairLines(transposed) : transposed), [transposed, wrap]);
   const shownDetails =
     shift === 0 || !details.key ? details : { ...details, key: transposeKey(details.key, shift) };
-  const hasChords = lines.some((line) => line.kind === 'chords');
+  const hasChords = lines.some((line) => line.kind === 'chords' || line.kind === 'lyrics');
 
   // The scroll itself: every frame the page is put where it should be by now (see autoscroll.ts).
   useEffect(() => {
     if (!playing) return;
-    const perSecond = SCROLL_SPEEDS[speed] ?? SCROLL_SPEEDS[DEFAULT_SPEED];
+    const fixed = SCROLL_SPEEDS[speed] ?? SCROLL_SPEEDS[DEFAULT_SPEED];
+    const page = document.documentElement;
     let frame = 0;
     let state = startScroll(performance.now(), window.scrollY);
     const step = (now: number) => {
+      // Fitted to the song, the speed comes from the height of the page as it is right now, so a
+      // change of text size or of wrapping while it scrolls is taken along.
+      const perSecond =
+        fit && durationSeconds !== null
+          ? fitSpeed(page.scrollHeight - window.innerHeight, durationSeconds)
+          : fixed;
       state = scrollStep(state, now, window.scrollY, perSecond);
       window.scrollTo(0, state.position);
-      const page = document.documentElement;
       if (window.innerHeight + window.scrollY >= page.scrollHeight - 1) {
         setPlaying(false); // the end of the sheet
         return;
@@ -135,7 +177,7 @@ export function SheetPlayer({
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed]);
+  }, [playing, speed, fit, durationSeconds]);
 
   // Keep the screen on while scrolling. Not every browser can; then nothing happens.
   useEffect(() => {
@@ -178,6 +220,9 @@ export function SheetPlayer({
   }, []);
 
   const iconButton = buttonVariants({ variant: 'outline', size: 'icon' });
+  // A switch that is on is filled in the quiet colour and carries a tick: a state, not an action.
+  const toggle = (on: boolean) =>
+    cn(buttonVariants({ variant: 'outline', size: 'sm' }), on && 'bg-muted');
 
   return (
     <div className="min-h-dvh">
@@ -190,43 +235,68 @@ export function SheetPlayer({
         style={{ fontSize: `${TEXT_SIZES[size] ?? TEXT_SIZES[DEFAULT_SIZE]}px` }}
       >
         <SheetDetails details={shownDetails} />
-        {hasChords && (
-          <div
-            role="group"
-            aria-label="Transpose"
-            className="flex items-center gap-1 font-sans text-sm"
-          >
-            <span className="eyebrow mr-1">Transpose</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm">
+          {hasChords && (
+            <div role="group" aria-label="Transpose" className="flex items-center gap-1">
+              <span className="eyebrow mr-1">Transpose</span>
+              <button
+                type="button"
+                className={iconButton}
+                onClick={() => changeShift(-1)}
+                disabled={shift === -TRANSPOSE_MAX}
+                aria-label="Down a semitone"
+              >
+                <Minus aria-hidden className="size-4" />
+              </button>
+              <span className="w-8 text-center tabular-nums" aria-live="polite">
+                <span className="sr-only">Transposed by </span>
+                {shift > 0 ? `+${shift}` : shift}
+              </span>
+              <button
+                type="button"
+                className={iconButton}
+                onClick={() => changeShift(1)}
+                disabled={shift === TRANSPOSE_MAX}
+                aria-label="Up a semitone"
+              >
+                <Plus aria-hidden className="size-4" />
+              </button>
+              {shift !== 0 && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => changeShift(-shift)}>
+                  As written
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className={iconButton}
-              onClick={() => changeShift(-1)}
-              disabled={shift === -TRANSPOSE_MAX}
-              aria-label="Down a semitone"
+              className={toggle(wrap)}
+              aria-pressed={wrap}
+              onClick={() => changeWrap(wrap ? -1 : 1)}
+              title="Break lines at the edge of the screen; every chord stays over its place"
             >
-              <Minus aria-hidden className="size-4" />
+              {wrap && <Check aria-hidden className="size-4" />}
+              Wrap lines
             </button>
-            <span className="w-8 text-center tabular-nums" aria-live="polite">
-              <span className="sr-only">Transposed by </span>
-              {shift > 0 ? `+${shift}` : shift}
-            </span>
-            <button
-              type="button"
-              className={iconButton}
-              onClick={() => changeShift(1)}
-              disabled={shift === TRANSPOSE_MAX}
-              aria-label="Up a semitone"
-            >
-              <Plus aria-hidden className="size-4" />
-            </button>
-            {shift !== 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => changeShift(-shift)}>
-                As written
-              </Button>
+            {durationSeconds !== null && (
+              <button
+                type="button"
+                className={toggle(fit)}
+                aria-pressed={fit}
+                onClick={() => changePace(fit ? -1 : 1)}
+                title="Scroll at the pace that reaches the end of the sheet when the song ends"
+              >
+                {fit && <Check aria-hidden className="size-4" />}
+                <span className="sr-only">Scroll to </span>
+                <span aria-hidden>Fit to </span>
+                <span className="sr-only">fit the song, </span>
+                {formatDuration(durationSeconds)}
+              </button>
             )}
           </div>
-        )}
-        <SheetLines lines={shownLines} />
+        </div>
+        <SheetLines lines={shownLines} wrap={wrap} />
         <p className="pt-6 font-sans text-xs text-muted-foreground">
           Last changed by {lastChanged}
         </p>
@@ -258,20 +328,33 @@ export function SheetPlayer({
               type="button"
               className={iconButton}
               onClick={() => changeSpeed(-1)}
-              disabled={speed === 0}
+              disabled={fit || speed === 0}
               aria-label="Slower"
             >
               <Minus aria-hidden className="size-4" />
             </button>
-            <span className="w-5 text-center text-sm tabular-nums sm:w-16" aria-live="polite">
-              <span className="max-sm:sr-only">Speed </span>
-              {speed + 1}
+            <span
+              className="flex w-5 justify-center text-center text-sm tabular-nums sm:w-16"
+              aria-live="polite"
+            >
+              {fit ? (
+                // The speed follows the song's length; the two buttons beside this rest.
+                <>
+                  <Timer aria-hidden className="size-4 sm:hidden" />
+                  <span className="max-sm:sr-only">Fit to song</span>
+                </>
+              ) : (
+                <>
+                  <span className="max-sm:sr-only">Speed&nbsp;</span>
+                  {speed + 1}
+                </>
+              )}
             </span>
             <button
               type="button"
               className={iconButton}
               onClick={() => changeSpeed(1)}
-              disabled={speed === SCROLL_SPEEDS.length - 1}
+              disabled={fit || speed === SCROLL_SPEEDS.length - 1}
               aria-label="Faster"
             >
               <Plus aria-hidden className="size-4" />

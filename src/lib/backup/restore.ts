@@ -41,7 +41,13 @@ export function parseExport(json: string): BandExport {
     throw new DomainError('VALIDATION', 'The file is not valid JSON.');
   }
   const version = (raw as { exportVersion?: unknown } | null)?.exportVersion;
-  if (version !== 1 && version !== 2 && version !== 3 && version !== EXPORT_VERSION) {
+  if (
+    version !== 1 &&
+    version !== 2 &&
+    version !== 3 &&
+    version !== 4 &&
+    version !== EXPORT_VERSION
+  ) {
     throw new DomainError(
       'VALIDATION',
       `This export has version ${String(version)}; this release understands versions 1 to ${EXPORT_VERSION}.`,
@@ -52,6 +58,7 @@ export function parseExport(json: string): BandExport {
   if (version === 1) current = upgradeFromV1(current);
   if (version === 1 || version === 2) current = upgradeFromV2(current);
   if (version === 1 || version === 2 || version === 3) current = upgradeFromV3(current);
+  if (version !== EXPORT_VERSION) current = upgradeFromV4(current);
   const parsed = exportSchema.safeParse(current);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -103,7 +110,16 @@ function upgradeFromV2(raw: unknown): unknown {
 
 /** Version 3 had no personal playlists: a file from then simply has none. */
 function upgradeFromV3(raw: unknown): unknown {
-  return { ...(raw as object), exportVersion: EXPORT_VERSION, playlists: [], playlistItems: [] };
+  return { ...(raw as object), exportVersion: 4, playlists: [], playlistItems: [] };
+}
+
+/** Version 4 had no song lengths: every song of such a file comes back with "not known". */
+function upgradeFromV4(raw: unknown): unknown {
+  const file = raw as { songs?: unknown };
+  const songs = Array.isArray(file.songs)
+    ? file.songs.map((s: Record<string, unknown>) => ({ ...s, durationSeconds: null }))
+    : file.songs;
+  return { ...file, exportVersion: EXPORT_VERSION, songs };
 }
 
 async function isEmpty(db: Db): Promise<boolean> {

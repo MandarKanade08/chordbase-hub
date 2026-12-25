@@ -71,3 +71,5 @@ Chosen option: "Plain text with a few line rules", because it is the only option
 ## More Information
 
 Requirement: [FR-18](../spec/01-functional-requirements.md#fr-18-chord-sheets--mvp-stage-1). Stages 2 and 3 are listed there. Revisit the "no library" choice only if ChordPro input turns out to need more than a small parser.
+
+**Amended by [ADR-0025](0025-wrapped-sheets-and-chordpro.md) (2026-12-25):** lines can wrap with each chord kept over its place, and ChordPro is read by the same parser, still without a library. The storage, safety and privacy decisions above are unchanged.

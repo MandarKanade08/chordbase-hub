@@ -5,12 +5,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { searchOnlineAction, searchSongbookAction, type SongbookHit } from '../actions';
-import type { Candidate, SearchStatus } from '../online-search';
+import { formatDuration } from '@/lib/music/duration';
+import type { Candidate, SearchFailureReason, SearchStatus } from '../online-search';
 
 export interface PickedCandidate {
   title: string;
   artist?: string;
   genre?: string;
+  /** Length in seconds, when the online result has one. */
+  durationSeconds?: number;
   source: string;
   externalId: string;
 }
@@ -36,7 +39,7 @@ interface Props {
 type OnlineState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'done'; status: SearchStatus; candidates: Candidate[] }
+  | { kind: 'done'; status: SearchStatus; candidates: Candidate[]; reason?: SearchFailureReason }
   | { kind: 'error'; message: string };
 
 const SONGBOOK_DELAY_MS = 250;
@@ -84,7 +87,12 @@ export function SongSearchPanel({
       if (latest.current.trim() === text) {
         setOnline(
           result.ok
-            ? { kind: 'done', status: result.data.status, candidates: result.data.candidates }
+            ? {
+                kind: 'done',
+                status: result.data.status,
+                candidates: result.data.candidates,
+                reason: result.data.reason,
+              }
             : { kind: 'error', message: result.error.message },
         );
       } else {
@@ -201,6 +209,7 @@ export function SongSearchPanel({
         {online.kind === 'done' && (
           <OnlineResults
             status={online.status}
+            reason={online.reason}
             candidates={online.candidates}
             isAdmin={isAdmin}
             onPick={onPickCandidate}
@@ -277,6 +286,7 @@ function ExistingChoice({
 
 function OnlineResults({
   status,
+  reason,
   candidates,
   isAdmin,
   onPick,
@@ -285,6 +295,8 @@ function OnlineResults({
   busy,
 }: {
   status: SearchStatus;
+  /** Why the search could not be answered (only with `unavailable`). */
+  reason?: SearchFailureReason;
   candidates: Candidate[];
   isAdmin: boolean;
   onPick: (candidate: PickedCandidate) => void;
@@ -293,10 +305,28 @@ function OnlineResults({
   busy: boolean;
 }) {
   if (status === 'unavailable') {
+    // Say why (BR-14.8): "unavailable" alone leaves a member guessing and gives whoever runs the
+    // app nothing to go on. The code is the technical name of the failure, never request data.
     return (
-      <p className="text-sm text-muted-foreground">
-        Online search unavailable — add it manually. Nothing you typed is lost.
-      </p>
+      <div className="space-y-1 text-sm text-muted-foreground">
+        <p>
+          {/* A paused search says so itself ("Online search is paused…"): no second opening. */}
+          {reason?.kind !== 'paused' && (
+            <>
+              <span className="font-medium text-foreground">
+                Online search is not working.
+              </span>{' '}
+            </>
+          )}
+          {reason?.message ?? 'The reason is not known.'}
+        </p>
+        <p>You can still add the song manually. Nothing you typed is lost.</p>
+        {reason?.code && (
+          <p className="text-xs">
+            Technical detail: <code>{reason.code}</code>
+          </p>
+        )}
+      </div>
     );
   }
   if (status === 'disabled') {
@@ -340,6 +370,7 @@ function OnlineResults({
             artist={c.artist}
             note={[
               c.year,
+              c.durationSeconds && formatDuration(c.durationSeconds),
               c.sourceLabel,
               c.existingSongId && `In Songbook${c.existingArchived ? ' (archived)' : ''}`,
             ]
@@ -365,6 +396,7 @@ function OnlineResults({
                   title: c.title,
                   artist: c.artist,
                   genre: c.genre,
+                  durationSeconds: c.durationSeconds,
                   source: c.source,
                   externalId: c.externalId,
                 })

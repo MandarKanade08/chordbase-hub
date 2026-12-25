@@ -3,6 +3,7 @@ import {
   HAND_SCROLL_TOLERANCE,
   MAX_STEP_MS,
   SCROLL_SPEEDS,
+  fitSpeed,
   scrollStep,
   startScroll,
 } from './autoscroll';
@@ -71,5 +72,39 @@ describe('auto-scroll arithmetic (BR-18.7)', () => {
     // Dragged far down, or back up to repeat a part: continue from there.
     expect(scrollStep(state, 100, 900, 20).position).toBeCloseTo(902, 6);
     expect(scrollStep(state, 100, 0, 20).position).toBeCloseTo(2, 6);
+  });
+});
+
+describe('fitSpeed (BR-18.12)', () => {
+  it('spreads the distance over the length of the song', () => {
+    expect(fitSpeed(1700, 170)).toBe(10);
+    expect(fitSpeed(900, 225)).toBe(4);
+  });
+
+  it('is zero when there is nothing to scroll or no length to go by', () => {
+    for (const [distance, seconds] of [
+      [0, 100],
+      [-50, 100],
+      [100, 0],
+      [100, -1],
+      [Number.NaN, 100],
+      [100, Number.NaN],
+    ] as const) {
+      expect(fitSpeed(distance, seconds)).toBe(0);
+    }
+  });
+
+  it('reaches the end of the sheet when the song ends, at any frame rate', () => {
+    // A sheet 3 400 px taller than the screen and a song of 3:45: after 225 s the page has
+    // travelled the whole distance, to within a pixel (AC-18.8).
+    const speed = fitSpeed(3400, 225);
+    for (const framesPerSecond of [5, 30, 60, 144]) {
+      let state = startScroll(0, 0);
+      const frame = 1000 / framesPerSecond;
+      for (let now = frame; now <= 225_000 + 0.5; now += frame) {
+        state = scrollStep(state, now, state.position, speed);
+      }
+      expect(Math.abs(state.position - 3400)).toBeLessThan(1);
+    }
   });
 });

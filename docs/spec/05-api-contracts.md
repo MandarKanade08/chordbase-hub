@@ -43,7 +43,7 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 | Action | Input | Auth | Result / notes |
 |---|---|---|---|
 | `checkDuplicateSongs` | `{ title, artist? }` | M | `{ matches: SongSummary[] }` (also used live while typing) |
-| `createSong` | `{ title, artist?, chordUrl?, lyricsUrl?, youtubeUrl?, spotifyUrl?, genre?, tags?, preferredKey?, notes?, externalSource?, externalId?, confirmNotDuplicate? }` | M | `{ song }`. If likely duplicates exist and `confirmNotDuplicate` is not true → `CONFLICT` with `matches` so the UI can prompt (BR-03.1) |
+| `createSong` | `{ title, artist?, chordUrl?, lyricsUrl?, youtubeUrl?, spotifyUrl?, genre?, tags?, preferredKey?, duration?, notes?, externalSource?, externalId?, confirmNotDuplicate? }` (`duration` is the length: text such as `3:45` from a form, or whole seconds; BR-03.13) | M | `{ song }`. If likely duplicates exist and `confirmNotDuplicate` is not true → `CONFLICT` with `matches` so the UI can prompt (BR-03.1) |
 | `updateSong` | `{ id, ...fields }` | M | `{ song }` |
 | `getSongSheet` | `{ songId }` | M | `{ song, sheet \| null }` (FR-18) | `NOT_FOUND` |
 | `saveSongSheet` | `{ songId, body, key?, capo?, tempo?, note? }` (empty `body` removes the sheet) | M | `{ saved }`; replaces the whole sheet | `VALIDATION`, `NOT_FOUND` |
@@ -54,12 +54,12 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 ### Online song search (FR-14)
 | Action | Input | Auth | Result / notes |
 |---|---|---|---|
-| `searchSongMetadata` | `{ q }` (3–100 chars) | M | `{ status: 'ok' \| 'disabled' \| 'not_configured' \| 'unavailable', candidates: Candidate[], fromCache: boolean }`. Applies the per-member limit (10/min → `RATE_LIMITED`), DB cache, 1 req/s spacing, 3 s timeout and circuit breaker. A missing contact (`not_configured`), a switched-off provider (`disabled`) or a provider failure (`unavailable`) is **not** an error: it returns no candidates and the screen offers manual entry. Candidates already matching a Songbook song carry `existingSongId` (and `existingArchived`). Never writes songs. |
+| `searchSongMetadata` | `{ q }` (3–100 chars) | M | `{ status: 'ok' \| 'disabled' \| 'not_configured' \| 'unavailable', candidates: Candidate[], fromCache: boolean, reason? }`. With `unavailable`, `reason` = `{ kind, message, code? }` says why (BR-14.8): `kind` is one of `timeout`, `certificate`, `dns`, `connection`, `rate_limited`, `busy`, `refused`, `http`, `bad_response`, `paused`; `message` is one sentence for the screen; `code` is the failure's technical name (`HTTP 503`, `SELF_SIGNED_CERT_IN_CHAIN`), never request or member data. Applies the per-member limit (10/min → `RATE_LIMITED`), DB cache, 1 req/s spacing, 3 s timeout and circuit breaker. A missing contact (`not_configured`), a switched-off provider (`disabled`) or a provider failure (`unavailable`) is **not** an error: it returns no candidates and the screen offers manual entry. Candidates already matching a Songbook song carry `existingSongId` (and `existingArchived`). Never writes songs. |
 | `searchSongbook` (UI helper) | `{ q }` | M | Up to 5 Songbook matches (archived flagged) shown above the online results |
 | `getSearchSettings` | — | A | `{ provider, active: { contact, source: 'env' \| 'settings' } \| null, stored }` |
 | `setSearchContact` | `{ contact }` (blank clears) | A | Validated web address or email; placeholders, parentheses and line breaks rejected (`VALIDATION`); logged without the value |
 
-`Candidate` = `{ title, artist?, year?, genre?, source: 'musicbrainz', sourceLabel, externalId, existingSongId?, existingArchived? }`. The Songbook group of the add-song screen reuses the `listSongs` query (`q`, limit 5).
+`Candidate` = `{ title, artist?, year?, genre?, durationSeconds?, source: 'musicbrainz', sourceLabel, externalId, existingSongId?, existingArchived? }`. The Songbook group of the add-song screen reuses the `listSongs` query (`q`, limit 5).
 
 ### Event song votes (FR-04)
 | Action | Input | Auth | Result / notes |
@@ -69,7 +69,7 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 ### Events and setlists (FR-06, FR-07, FR-08)
 | Action | Input | Auth | Result / notes |
 |---|---|---|---|
-| `createEvent` | `{ name, type, startsAt, venue?, description? }` | M | `{ event }` |
+| `createEvent` | `{ name, type, startsAt, venue?, description?, copyFrom? }` (`copyFrom` = `event:<id>` or `playlist:<id>` as the form posts it; BR-06.6) | M | `{ event }`. With `copyFrom` the setlist starts as a copy, in the same transaction; a source that is gone, another band's, or a playlist that is not the caller's → `VALIDATION` on `copyFrom`, the same answer in every case, and nothing is created |
 | `updateEvent` | `{ id, ...fields }` | M | `{ event }` |
 | `setEventStatus` | `{ id, status, markRemainingSkipped? }` | M | `{ event }` |
 | `archiveEvent` / `restoreEvent` | `{ id }` | A | `{}` |
@@ -93,6 +93,11 @@ Auth `M*` = any member, and then only for the caller's **own** playlists: one th
 | `setPlaylistItemNote` | `{ id, note? }` (blank clears) | M* | `{ playlistId }` |
 | `reorderPlaylist` | `{ playlistId, orderedItemIds }` | M* | new positions · `CONFLICT` when the list is not exactly the current entries |
 
+### Activity (FR-13)
+| Query | Input | Auth | Result / notes |
+|---|---|---|---|
+| `listActivity` (`activity.list`) | `{ area?: 'all' \| 'songs' \| 'events' \| 'votes' \| 'members' \| 'settings', page?, pageSize? }`, read leniently from the URL | A | `{ items: { id, verb, summary, at, entityType, entityId }[], page, hasNext }`, newest first, the caller's band only. Read only. `FORBIDDEN` for members ([ADR-0027](../adr/0027-activity-page-for-admins.md)) |
+
 ### Band settings (FR-12)
 | Action | Input | Auth | Result |
 |---|---|---|---|
@@ -109,7 +114,7 @@ Auth `M*` = any member, and then only for the caller's **own** playlists: one th
 | `restoreSong` | `{ id }` (admin) | updated song | FR-03 |
 | `getSong` | `{ id }` | song + stats + history | FR-03, 09 |
 | `listEvents` | `{ scope: 'upcoming'\|'past' }` | events with their song count | FR-06 |
-| `getEvent` | `{ id }` | event + ordered setlist items with song info, "played before", link URLs and each active member's vote | FR-04/07/08 |
+| `getEvent` | `{ id }` | event + ordered setlist items with song info (incl. each song's length), "played before", link URLs and each active member's vote, and `setLength` = `{ seconds, known, unknown }` over the songs not skipped (BR-07.8) | FR-04/07/08 |
 | `listPlaylists` | `{ songId? }` | the caller's own playlists by name: `{ id, name, songCount, hasSong }` | FR-19 |
 | `getPlaylist` | `{ id }` | the caller's own playlist with its entries in order and each song's links | FR-19 |
 | `listMembers` | — | members with picture, instruments and bio; login ID and email for admins only (+ pending invites for admin) | FR-02 |
@@ -122,8 +127,10 @@ Auth `M*` = any member, and then only for the caller's **own** playlists: one th
 |---|---|---|---|
 | `/api/auth/[...all]` | GET/POST | — | Auth library endpoints |
 | `/api/health` | GET | — | `{ status: 'ok', db: 'ok'\|'down' }`, no data, no secrets; `503` if DB down |
-| `/api/export/json` | GET | A | `Content-Disposition: attachment`; schema-versioned band export (FR-12, `exportVersion: 1`, format in `src/lib/backup/format.ts`); `403` for members; signed-out callers are redirected to sign in; `Cache-Control: no-store` |
+| `/api/export/json` | GET | A | `Content-Disposition: attachment`; schema-versioned band export (FR-12, `exportVersion` now 5, format in `src/lib/backup/format.ts`); `403` for members; signed-out callers are redirected to sign in; `Cache-Control: no-store` |
 | `/api/export/csv?kind=songs\|performances` | GET | A | CSV with formula-injection-safe cells (prefix `'` for `= + - @`) |
+| `/api/events/[id]/calendar` | GET | M | `Content-Type: text/calendar`, `Content-Disposition: attachment; filename="<event-name>.ics"`: the event as one iCalendar event (BR-06.7), built from `getEvent`, so another band's or an unknown id is `404`; an id that is not a UUID is `404` without a query; signed-out callers are redirected to sign in; `Cache-Control: no-store` |
+| `/manifest.webmanifest` | GET | — | The web app manifest (BR-15.1): name, start page, colours, icons. No band data |
 
 ## Authorisation matrix (source of truth for tests)
 

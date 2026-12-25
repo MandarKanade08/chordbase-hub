@@ -1,5 +1,6 @@
 import type { FieldSpec } from '@/components/forms/action-form';
 import { CHORD_SEARCH } from '@/lib/music/chords';
+import { formatDuration } from '@/lib/music/duration';
 import { COMMON_KEYS } from '@/lib/music/key';
 import { formatKey } from '@/lib/music/key';
 import type { SongDetail } from '../service';
@@ -18,6 +19,7 @@ export type SongFormValues = Partial<
     | 'genre'
     | 'tags'
     | 'preferredKey'
+    | 'durationSeconds'
     | 'chordUrl'
     | 'lyricsUrl'
     | 'youtubeUrl'
@@ -75,6 +77,15 @@ export function songFields(song?: SongFormValues): FieldSpec[] {
       type: 'select',
       options: KEY_OPTIONS,
       defaultValue: song?.preferredKey ?? '',
+      ...optional,
+    },
+    {
+      // Posted as text and read into seconds by the validation (BR-03.13).
+      name: 'duration',
+      label: 'Length',
+      placeholder: '3:45',
+      defaultValue: song?.durationSeconds ? formatDuration(song.durationSeconds) : undefined,
+      hint: 'Minutes and seconds. It adds up to the length of a setlist.',
       ...optional,
     },
     {

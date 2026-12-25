@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { DURATION_MAX_SECONDS } from '@/lib/music/duration';
 import { normalizeForMatch } from '@/lib/text/normalize';
+import { describeFetchFailure, describeHttpFailure, type ProviderFailure } from './failure';
 import { realSleep, type Sleep } from './resilience';
 import { ProviderUnavailableError, type SongCandidate, type SongMetadataProvider } from './types';
 
@@ -11,6 +13,8 @@ const recordingSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   'first-release-date': z.string().optional(),
+  /** Length of the recording in milliseconds. */
+  length: z.number().nullish(),
   'artist-credit': z
     .array(z.object({ name: z.string().optional(), joinphrase: z.string().optional() }))
     .optional(),
@@ -48,7 +52,17 @@ function yearOf(date: string | undefined): number | undefined {
   return Number.isInteger(year) && year >= 1000 ? year : undefined;
 }
 
-/** Collapse identical (title, artist) pairs, keeping the first and the earliest year (BR-14.6). */
+/** Milliseconds to whole seconds; lengths the Songbook would refuse are left out. */
+function secondsOf(length: number | null | undefined): number | undefined {
+  if (typeof length !== 'number' || !Number.isFinite(length)) return undefined;
+  const seconds = Math.round(length / 1000);
+  return seconds >= 1 && seconds <= DURATION_MAX_SECONDS ? seconds : undefined;
+}
+
+/**
+ * Collapse identical (title, artist) pairs, keeping the first and the earliest year (BR-14.6).
+ * The first entry that knows a length supplies it.
+ */
 export function collapse(candidates: SongCandidate[], max: number): SongCandidate[] {
   const seen = new Map<string, SongCandidate>();
   for (const candidate of candidates) {
@@ -56,8 +70,11 @@ export function collapse(candidates: SongCandidate[], max: number): SongCandidat
     const existing = seen.get(key);
     if (!existing) {
       seen.set(key, { ...candidate });
-    } else if (candidate.year && (!existing.year || candidate.year < existing.year)) {
-      existing.year = candidate.year;
+    } else {
+      if (candidate.year && (!existing.year || candidate.year < existing.year)) {
+        existing.year = candidate.year;
+      }
+      existing.durationSeconds ??= candidate.durationSeconds;
     }
   }
   return [...seen.values()].slice(0, max);
@@ -106,21 +123,31 @@ export function createMusicBrainzProvider(options: MusicBrainzOptions): SongMeta
       })}`;
 
       let response: Response | undefined;
+      // Why the last attempt threw, for the message on the add-song screen (BR-14.8).
+      let thrown: ProviderFailure = { kind: 'connection' };
       // One retry with a pause on 429/503, a network error or a timeout (BR-14.8).
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           response = await request(url, signal);
           if (response.status !== 429 && response.status !== 503) break;
-        } catch {
+        } catch (error) {
           response = undefined;
+          thrown = describeFetchFailure(error);
         }
         if (attempt === 0) await sleep(retryDelayMs);
       }
-      if (!response) throw new ProviderUnavailableError('network error or timeout');
-      if (!response.ok) throw new ProviderUnavailableError(`HTTP ${response.status}`);
+      if (!response) throw new ProviderUnavailableError('network error or timeout', thrown);
+      if (!response.ok) {
+        throw new ProviderUnavailableError(
+          `HTTP ${response.status}`,
+          describeHttpFailure(response.status),
+        );
+      }
 
       const parsed = responseSchema.safeParse(await response.json().catch(() => null));
-      if (!parsed.success) throw new ProviderUnavailableError('unexpected response');
+      if (!parsed.success) {
+        throw new ProviderUnavailableError('unexpected response', { kind: 'bad_response' });
+      }
 
       return collapse(
         parsed.data.recordings.map((r) => ({
@@ -129,6 +156,7 @@ export function createMusicBrainzProvider(options: MusicBrainzOptions): SongMeta
           artist: artistOf(r['artist-credit']),
           year: yearOf(r['first-release-date']),
           genre: r.genres?.[0]?.name,
+          durationSeconds: secondsOf(r.length),
         })),
         limit,
       );

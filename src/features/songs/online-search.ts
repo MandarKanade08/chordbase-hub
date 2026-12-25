@@ -2,9 +2,15 @@ import { and, eq } from 'drizzle-orm';
 import { requireActor } from '@/lib/authz';
 import type { Clock } from '@/lib/clock';
 import type { Db } from '@/lib/db/types';
+import {
+  describeFetchFailure,
+  failureCode,
+  failureMessage,
+  type ProviderFailureKind,
+} from '@/lib/metadata/failure';
 import type { ProviderResolution } from '@/lib/metadata/resolve';
 import { metadataCache } from '@/lib/metadata/schema';
-import type { SongCandidate } from '@/lib/metadata/types';
+import { ProviderUnavailableError, type SongCandidate } from '@/lib/metadata/types';
 import { defineOperation } from '@/lib/operations';
 import { consume, rateLimitKey } from '@/lib/rate-limit';
 import { DomainError } from '@/lib/result';
@@ -29,6 +35,8 @@ export interface Candidate {
   artist?: string;
   year?: number;
   genre?: string;
+  /** Length in seconds, when the source knows it: prefills the song's length (BR-03.13). */
+  durationSeconds?: number;
   source: string;
   sourceLabel: string;
   externalId: string;
@@ -39,10 +47,20 @@ export interface Candidate {
 
 export type SearchStatus = 'ok' | 'disabled' | 'not_configured' | 'unavailable';
 
+/** Why the provider could not answer, in words for the member and a code for whoever runs the app (BR-14.8). */
+export interface SearchFailureReason {
+  kind: ProviderFailureKind;
+  message: string;
+  /** e.g. `HTTP 503` or `SELF_SIGNED_CERT_IN_CHAIN`. Never request or member data. */
+  code?: string;
+}
+
 export interface OnlineSearchResult {
   status: SearchStatus;
   candidates: Candidate[];
   fromCache: boolean;
+  /** Only with `unavailable`. */
+  reason?: SearchFailureReason;
 }
 
 export interface OnlineSearchCtx {
@@ -132,9 +150,20 @@ export async function searchSongMetadata(
         signal: AbortSignal.timeout(10_000),
       });
     } catch (error) {
-      // Expected: timeouts, 429/503, outages. Logged by name only, then "add manually".
+      // Expected: timeouts, 429/503, outages. Logged by name only, then "add manually", with
+      // the kind of failure so the screen can say why.
       ctx.onProviderError?.(error);
-      return empty('unavailable');
+      const failure =
+        error instanceof ProviderUnavailableError ? error.failure : describeFetchFailure(error);
+      const code = failureCode(failure);
+      return {
+        ...empty('unavailable'),
+        reason: {
+          kind: failure.kind,
+          message: failureMessage(failure, provider.label),
+          ...(code ? { code } : {}),
+        },
+      };
     }
     await writeCache(ctx.db, ctx.clock, provider.id, key, found);
   }
@@ -149,6 +178,7 @@ export async function searchSongMetadata(
       artist: c.artist,
       year: c.year,
       genre: c.genre,
+      ...(c.durationSeconds ? { durationSeconds: c.durationSeconds } : {}),
       source: provider.id,
       sourceLabel: provider.label,
       externalId: c.sourceId,

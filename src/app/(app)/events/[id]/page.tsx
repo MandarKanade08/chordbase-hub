@@ -5,6 +5,7 @@ import { ActionForm } from '@/components/forms/action-form';
 import { SegmentedForm } from '@/components/forms/segmented-form';
 import { PageHeader, Section } from '@/components/layout/page-header';
 import { Tabs } from '@/components/ui/tabs';
+import { getEnv } from '@/config/env';
 import { getEvent } from '@/features/events';
 import {
   archiveEventAction,
@@ -15,8 +16,10 @@ import {
 import { AddToEvent } from '@/features/events/components/add-to-event';
 import { eventFields, STATUS_LABELS, TYPE_LABELS } from '@/features/events/components/event-fields';
 import { EventStatusBadge, setlistSummary } from '@/features/events/components/event-status-badge';
+import { EventTools } from '@/features/events/components/event-tools';
 import { RecordView } from '@/features/events/components/record-view';
 import { SetlistView } from '@/features/events/components/setlist-view';
+import { setlistText } from '@/features/events/share';
 import { getServiceCtx, requireMember } from '@/features/members';
 import { DomainError } from '@/lib/result';
 import { formatEventTime } from '@/lib/time/zoned';
@@ -59,6 +62,8 @@ export default async function EventPage({
         ? 'record'
         : 'plan';
   const recording = mode === 'record' && editable;
+  // The setlist as text for the group chat, with the address of this page (BR-06.7).
+  const shareText = setlistText(event, new URL(`/events/${event.id}`, getEnv().APP_URL).toString());
 
   return (
     <div className="space-y-8">
@@ -76,6 +81,12 @@ export default async function EventPage({
             .join(' · ')}
         />
         {event.description && <p className="text-sm whitespace-pre-wrap">{event.description}</p>}
+        <EventTools
+          eventId={event.id}
+          eventName={event.name}
+          text={shareText}
+          hasSongs={event.setlist.length > 0}
+        />
         {event.archived && (
           <p className="rounded-lg bg-muted px-4 py-3 text-sm">
             This event is archived. Restore it to change the setlist.

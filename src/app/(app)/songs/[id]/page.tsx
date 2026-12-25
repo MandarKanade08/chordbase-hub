@@ -28,6 +28,7 @@ import {
   chordSearchWithArtistUrl,
   primaryArtist,
 } from '@/lib/music/chords';
+import { formatDuration } from '@/lib/music/duration';
 import { LYRICS_SEARCH, lyricsSearchUrl } from '@/lib/music/lyrics';
 import { formatKey } from '@/lib/music/key';
 import { DomainError } from '@/lib/result';
@@ -108,6 +109,7 @@ export default async function SongPage({ params }: { params: Promise<{ id: strin
   const canEdit = !song.archived;
 
   const facts = [
+    song.durationSeconds && { label: 'Length', value: formatDuration(song.durationSeconds) },
     song.genre && { label: 'Genre', value: song.genre },
     song.tags.length > 0 && { label: 'Tags', value: song.tags.join(', ') },
     song.stats.keys.length > 1 && {
