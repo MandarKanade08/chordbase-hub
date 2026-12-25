@@ -16,6 +16,8 @@ New here? Read [Getting started](#getting-started) and [Finding your way around]
 | Read chords from your phone while playing | **Sheet** or **Chords** on any song |
 | Decide what to play at the next jam | **Events**, then the event's setlist |
 | Say which songs you would like to play | Thumbs up or down on the setlist |
+| Send the setlist to the group chat | **Copy setlist** on the event |
+| Put a jam into your calendar | **Add to calendar** on the event |
 | Keep your own list of songs to practise | **Playlists** |
 
 ## Getting started
@@ -42,7 +44,12 @@ Ask an admin for a **password reset link**. Open it and choose a new password. T
 
 ### Use it on your phone
 
-Open the site in your phone's browser. To get an icon like an app, choose **Add to Home screen** in the browser's menu. You need an internet connection.
+Open the site in your phone's browser. To keep it like an app, with its own icon:
+
+- **Android (Chrome):** open the menu with the three dots and choose **Add to Home screen** or **Install app**.
+- **iPhone (Safari):** press the Share button and choose **Add to Home Screen**.
+
+From then on you open it with the guitar icon, and it fills the screen without the browser's bars. You sign in once more inside it. You still need an internet connection.
 
 ## Finding your way around
 
@@ -100,6 +107,13 @@ From then on the button says **Chords** for everyone. **Lyrics link** works the 
 
 Open the song and use **Edit song** at the bottom. Songs are never deleted. An admin can **archive** a song, which hides it from the lists and keeps its history.
 
+### Note how long a song is
+
+1. Open the song and use **Edit song** at the bottom.
+2. Type the **Length** as minutes and seconds, for example `3:45`, and save.
+
+The lengths add up on a setlist, so you can see whether a set fits the time you have. A song picked from the online results may bring its length along.
+
 ### Find songs you have not played for a while
 
 Open **Filters and sorting** under the search box. You can show songs **Never played** or **Not played in** 30, 90 or 180 days, pick a genre or tag, and sort by most played.
@@ -120,6 +134,7 @@ A few things make it easier to read. None of them is required.
 - For a medley, start each part with `# ` and its name, for example `# Dus Bahane`.
 - Type chords on the line above the words. Your spaces are kept, so they stay lined up.
 - Above the sheet you can note the **key**, the **capo** fret, the **tempo** and a short **note**.
+- Copied a sheet from another chords app? If its chords sit in square brackets inside the words, like `[Am]Hello [G]world` (this is called ChordPro), paste it as it is. The chords are shown above the words.
 
 A small example:
 
@@ -149,13 +164,16 @@ Open **Sheet** on the song's row, or **Chord sheet** on the song's page. The scr
 | Arrow up | Back to the top |
 | **Transpose −** and **+** | Moves all chords down or up, for a singer who needs another key |
 | **As written** | Puts the chords back as they were typed |
+| **Wrap lines** | Breaks long lines at the edge of the screen. Every chord stays over its word |
+| **Fit to 3:45** | The page scrolls at the pace of the song and reaches the end when the song does. Shown when the song has a length |
 | **×** at the top left | Close |
 
 Good to know:
 
 - The screen stays on while the page scrolls, on most phones.
-- Your speed, your key and your text size are remembered on your phone. They do not change anything for your bandmates.
-- If lines are wider than your phone, make the text smaller or turn the phone sideways.
+- Your speed, your key, your text size and whether lines wrap are remembered on your phone. They do not change anything for your bandmates.
+- On a phone, lines are wrapped to begin with. Switch **Wrap lines** off to see the sheet exactly as it was typed.
+- A line that must keep its shape, such as a guitar tab, is never wrapped. Slide it sideways, make the text smaller or turn the phone.
 
 ## Events and setlists
 
@@ -171,9 +189,22 @@ Anyone can add songs. Adding a song is how you suggest it to the band.
 
 Shortcut: in the Songbook, the **list** button on a row adds that song to the next event in one tap.
 
+Playing the same songs as last time? When you create the event, choose the earlier event under **Start the setlist from**. The songs, their order, keys and notes are copied; the votes are not. You can start from one of your own playlists in the same way.
+
+Beside the number of songs you see how long the set runs, for example **8 songs · 34 min**. It says **over 34 min** while some of the songs have no length yet.
+
 ### Vote on the songs
 
 Under each song on the setlist, tap **thumbs up** if you would like to play it, or **thumbs down** if not. Tap again to take your vote back. Everyone sees the votes. They help the band decide; nothing happens by itself.
+
+### Tell the band, and put it in your calendar
+
+Open the event. Under its name you find:
+
+- **Copy setlist**: copies the date, the place and the songs as text. Paste it into your group chat.
+- **Share** (on a phone): sends the same text straight to a chat app.
+- **Add to calendar**: downloads the event for the calendar you use, such as Outlook or the one on your phone. It is entered as one hour; change that in your calendar if you like.
+- **Use this setlist again**: starts a new event with the same songs.
 
 ### On the day: play through the setlist
 
@@ -215,6 +246,10 @@ A song has to be in the band's Songbook first. If it is not, add it there, then 
 2. Use the arrows at the top right of the sheet to go to the next and the previous song.
 3. Press **×** to come back to the playlist.
 
+### Play a playlist with the band
+
+Open the playlist and press **Create an event from this playlist**. The new event starts with the playlist's songs. The band sees the songs on the event; your playlist and your notes stay yours.
+
 ### Keep it in order
 
 - The **up** and **down** arrows on a row change the order.
@@ -253,6 +288,10 @@ Open **Members**, press **Manage** on that member and choose **Password reset li
 
 Under **Manage**, choose **Deactivate**. They are signed out at once. Everything they added stays, and you can reactivate them later. The band always keeps at least one admin.
 
+### See who changed what
+
+Open **Activity** (on a phone: tap your picture at the top right first). It lists every change to songs, events, votes and members, newest first: who did it and when. The tabs narrow it down, for example to **Events**. Only admins see this page, and nothing can be changed there.
+
 ### Settings
 
 - **Band**: the band's name, its time zone and how many members it can have.
@@ -276,4 +315,5 @@ The backup holds the songs, chord sheets, events, what was played, the member li
 | A playlist link shows "not found" | Playlists open only for the person who made them |
 | The sheet does not scroll | Press **Scroll**. At the end of the sheet it stops |
 | The screen goes dark while scrolling | Your browser does not allow sites to keep it on. Lengthen the screen timeout in your phone's settings |
-| "Online search unavailable" | Add the song by hand, or paste a chords link |
+| "Online search is not working" | The message says why. Add the song by hand, or paste a chords link. If it keeps happening, tell an admin the reason shown |
+| Chords are not over the right words | Switch **Wrap lines** off to see the sheet as typed. If it is wrong there too, correct the sheet with **Edit** |

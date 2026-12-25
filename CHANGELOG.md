@@ -4,6 +4,39 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (event tools, song length, chord sheets for phones, activity page; 2026-12-25)
+
+Asked for by the owner after a review of the product and of comparable band tools. One migration (`0010`), additive.
+
+- **An app icon.** The site can be kept on a phone's home screen with its own icon (the pixel guitar) and then opens full screen, on Home (BR-15.1, [ADR-0026](docs/adr/0026-installable-web-app.md)). A manifest and four icon files in the new `public/` folder; no service worker, so a connection is still needed.
+- **Copy setlist, Share, Add to calendar** on every event (BR-06.7): the setlist as plain text for the group chat, the same through a phone's share sheet, and the event as a calendar file (`/api/events/[id]/calendar`, members only, entered as one hour). The app itself sends nothing anywhere.
+- **Start an event from an earlier setlist or from one of your own playlists** (BR-06.6): the create form has *Start the setlist from*; an event has *Use this setlist again* and a playlist *Create an event from this playlist*. Songs, order, keys and plan notes are copied; votes, what was played and a playlist's private notes are not; archived songs are left out. Somebody else's playlist is answered like one that does not exist.
+- **Song length** (BR-03.13): an optional *Length* on every song, typed as `3:45`. Shown on the song, on setlist rows and in the Songbook CSV. An online result that knows the recording's length prefills it.
+- **Length of a set** (BR-07.8): the event page shows "8 songs · 34 min", or "over 34 min" while some songs have no length. A playlist shows the same.
+- **Fit to the song** (BR-18.12): in the play view a song with a length offers *Fit to 3:45*; the page then scrolls at the pace that reaches the end of the sheet when the song ends.
+- **Wrap lines** (BR-18.11, [ADR-0025](docs/adr/0025-wrapped-sheets-and-chordpro.md)): the play view can break lines at the edge of the screen and keeps every chord over the place it was typed above. On by default on a phone, off on a wide screen, remembered on the device. Tablature is never wrapped. No stored sheet changes.
+- **ChordPro** (BR-18.13): a sheet with chords inside the words, `[Am]Hello [G]world`, can be pasted as it is; the common directives become headings and labels, and a stated key, capo and tempo fill the editor's fields while they are empty. Still no library.
+- **Activity page for admins** (BR-13.1, [ADR-0027](docs/adr/0027-activity-page-for-admins.md)): *Activity* lists every change to the band's data, newest first, with tabs for songs, events, votes, members and settings. It reads the log that has been written since the first release, so the history is there from day one. Members cannot open it. This replaces the feed on Home that was planned for Phase 2.
+- **Online search says why it is not working** (BR-14.8): instead of "unavailable" the add-song screen names the reason (no answer in time, a certificate the network presents that the app does not trust, address not found, the service busy or limiting requests, paused after two failures…) and shows the failure's technical code.
+
+### Changed
+
+- **Backup format version 5:** songs carry `durationSeconds`. Version 1 to 4 files still restore; their songs come back without a length.
+- The Songbook CSV has a new last column, *Length*, written as `0:03:45` so that a spreadsheet reads it as a length of time. The columns that were there keep their places.
+- On phones the play view now wraps lines until a member switches *Wrap lines* off.
+
+### Migration
+
+- **`0010_song_length`** adds the optional column `songs.duration_seconds` and a range check. No row is rewritten: every existing song keeps all its values and has no length until a member adds one. The previous release keeps working on the migrated database. Run `npm run db:migrate` (the pipeline does it before deploying); taking a JSON export first is good practice, not a requirement of this migration.
+- Nothing else in the database changed. The activity page, the event tools and the chord sheet changes use what was already stored.
+
+### Not verified
+
+- The calendar file was checked against the format's rules by tests, not by importing it into Outlook, Google Calendar or a phone.
+- Installing the app was not tried on an Android phone or an iPhone.
+- *Copy setlist* was seen copying only through its fallback (the browser used for the check refuses clipboard access, so it showed the text to select); *Share* was not seen at all, because it appears only on a touch device that has a share sheet.
+- No live MusicBrainz call was made (as before, [ADR-0017](docs/adr/0017-musicbrainz-search-in-mvp.md)): the recording length it is expected to send has not been seen in a real answer.
+
 ### Added (personal playlists)
 - **Playlists** (FR-19, [ADR-0024](docs/adr/0024-personal-playlists.md)): every member can keep their own ordered lists of Songbook songs, for practice or their own gigs. Only the member who made a playlist sees it, an admin included. Songs are referenced, not copied; a playlist never changes a song's play numbers. Up to 30 playlists per member and 200 songs each; a note per song; reorder, rename, delete.
 - **Play through a playlist:** *Sheet* on a playlist row and **Play through** open the play view with previous and next, as for a setlist.

@@ -5,7 +5,7 @@ import { useActionState, useMemo, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { INITIAL_FORM_STATE } from '@/lib/form-state';
 import { COMMON_KEYS, formatKey } from '@/lib/music/key';
-import { SHEET_MAX_LENGTH, normalizeSheet, parseSheet } from '@/lib/music/sheet';
+import { SHEET_MAX_LENGTH, chordProDetails, normalizeSheet, parseSheet } from '@/lib/music/sheet';
 import { saveSongSheetAction } from '../actions';
 import { SheetDetails, SheetLines } from './sheet-lines';
 
@@ -123,7 +123,19 @@ export function SheetEditor({ songId, initial, exists }: Props) {
             id="sheet-body"
             name="body"
             value={values.body}
-            onChange={(e) => set('body')(e.target.value)}
+            onChange={(e) => {
+              const body = e.target.value;
+              // A pasted ChordPro sheet may state its own key, capo and tempo: they fill the
+              // fields above while those are still empty, and never replace what was chosen.
+              const stated = chordProDetails(body);
+              setValues((prev) => ({
+                ...prev,
+                body,
+                key: prev.key || stated.key || '',
+                capo: prev.capo || (stated.capo ? String(stated.capo) : ''),
+                tempo: prev.tempo || (stated.tempo ? String(stated.tempo) : ''),
+              }));
+            }}
             rows={22}
             wrap="off"
             spellCheck={false}
@@ -142,7 +154,8 @@ export function SheetEditor({ songId, initial, exists }: Props) {
             Type or paste it as you would write it down. <code># Name</code> starts a part (a song
             of a medley). <code>[Chorus]</code> or <code>Verse 2:</code> labels a section. A line
             with only chords, such as <code>Am G F E</code>, is shown stronger. Spaces are kept, so
-            chords typed above words stay above them.
+            chords typed above words stay above them. A sheet in ChordPro, with the chords inside
+            the words like <code>[Am]Hello [G]world</code>, can be pasted as it is.
           </p>
         </div>
 
@@ -163,9 +176,12 @@ export function SheetEditor({ songId, initial, exists }: Props) {
               <SheetLines lines={lines} />
             ) : (
               <p className="text-sm text-muted-foreground">
-                {exists
-                  ? 'The sheet is empty. Saving it like this removes the sheet from the song.'
-                  : 'Nothing yet. Start typing on the left.'}
+                {length > 0
+                  ? // Text that shows nothing, such as only "{key: G}": it is kept, not removed.
+                    'Nothing of this text is shown: it only states things about the song, such as its key. Add the chords and words.'
+                  : exists
+                    ? 'The sheet is empty. Saving it like this removes the sheet from the song.'
+                    : 'Nothing yet. Start typing on the left.'}
               </p>
             )}
           </div>
@@ -174,7 +190,7 @@ export function SheetEditor({ songId, initial, exists }: Props) {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending || tooLong}>
-          {pending ? 'Saving…' : exists && lines.length === 0 ? 'Remove sheet' : 'Save sheet'}
+          {pending ? 'Saving…' : exists && length === 0 ? 'Remove sheet' : 'Save sheet'}
         </Button>
         <Link href={`/songs/${songId}`} className={buttonVariants({ variant: 'ghost' })}>
           Cancel

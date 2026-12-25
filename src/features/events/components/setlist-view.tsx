@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { ActionForm } from '@/components/forms/action-form';
 import { TrailScope } from '@/components/layout/trail';
+import { formatDuration } from '@/lib/music/duration';
 import { formatKey } from '@/lib/music/key';
 import { cn } from '@/lib/utils';
 import { removeSetlistItemAction, reorderSetlistAction, updateSetlistItemAction } from '../actions';
@@ -142,6 +143,7 @@ export function SetlistView({ eventId, eventName, items, timeZone, canReorder }:
                     <p className="text-sm text-muted-foreground">
                       {[
                         item.song.artist,
+                        item.song.durationSeconds && formatDuration(item.song.durationSeconds),
                         item.playedBefore
                           ? `Played ${item.playedBefore.count}× before (last ${dateFormat(timeZone).format(item.playedBefore.lastPlayedAt)})`
                           : 'New to stage',

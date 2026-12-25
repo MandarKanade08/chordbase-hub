@@ -16,6 +16,7 @@ import {
   setEventStatus,
   updateEvent,
 } from './service';
+import { recordPerformance } from './performance';
 import { setlistItems } from './schema';
 import { addSetlistItem } from './setlist';
 import {
@@ -383,6 +384,35 @@ describe('database rules', () => {
       conname: 'setlist_items_event_position_key',
       condeferrable: true,
       condeferred: true,
+    });
+  });
+});
+
+describe('the length of a set (BR-07.8)', () => {
+  it('adds up the songs that are not skipped and counts those without a length', async () => {
+    const four = await song(member, 'Four Minutes', { duration: '4:00' });
+    const five = await song(member, 'Five Minutes', { duration: '5:00' });
+    const unknown = await song(member, 'Who Knows');
+    const event = await make(member, { name: 'Timed set' });
+    expect((await getEvent(ctx(member), { id: event.id })).setLength).toEqual({
+      seconds: 0,
+      known: 0,
+      unknown: 0,
+    });
+    const first = await addSetlistItem(ctx(member), { eventId: event.id, songId: four.id });
+    await addSetlistItem(ctx(member), { eventId: event.id, songId: five.id });
+    await addSetlistItem(ctx(member), { eventId: event.id, songId: unknown.id });
+    // The same song twice is played twice.
+    await addSetlistItem(ctx(member), { eventId: event.id, songId: four.id });
+    const planned = await getEvent(ctx(member), { id: event.id });
+    expect(planned.setLength).toEqual({ seconds: 780, known: 3, unknown: 1 });
+    expect(planned.setlist.map((item) => item.song.durationSeconds)).toEqual([240, 300, null, 240]);
+
+    await recordPerformance(ctx(member), { id: first.id, status: 'skipped' });
+    expect((await getEvent(ctx(member), { id: event.id })).setLength).toEqual({
+      seconds: 540,
+      known: 2,
+      unknown: 1,
     });
   });
 });

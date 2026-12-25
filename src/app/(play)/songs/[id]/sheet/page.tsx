@@ -137,6 +137,7 @@ export default async function SheetPage({
       title={song.title}
       artist={song.artist}
       details={{ key: sheet.key, capo: sheet.capo, tempo: sheet.tempo, note: sheet.note }}
+      durationSeconds={song.durationSeconds}
       lines={parseSheet(sheet.body)}
       lastChanged={`${sheet.updatedByName}, ${dateFormat.format(sheet.updatedAt)}`}
       setlist={setlist}

@@ -501,3 +501,61 @@ describe('corner cases found in review', () => {
     expect(issues('//example.com')).toBe(false);
   });
 });
+
+describe('song length (BR-03.13)', () => {
+  it('reads what a member types into whole seconds, and keeps "not known" as null', async () => {
+    const timed = await create(member, { title: 'Timed Song', duration: '3:45' });
+    expect((await getSong(w.ctx(member), { id: timed.id })).durationSeconds).toBe(225);
+    const untimed = await create(member, { title: 'Untimed Song', duration: '  ' });
+    expect((await getSong(w.ctx(member), { id: untimed.id })).durationSeconds).toBeNull();
+    // A bare number is minutes; seconds given as a number (an online result) are taken as they are.
+    expect(input({ title: 'x', duration: '4' }).duration).toBe(240);
+    expect(input({ title: 'x', duration: 258 }).duration).toBe(258);
+    expect(input({ title: 'x', duration: '1:02:03' }).duration).toBe(3723);
+    expect(input({ title: 'x' }).duration).toBeUndefined();
+  });
+
+  it('refuses a length that is not one, with a message on the field', () => {
+    for (const bad of ['abc', '3:75', '0', '0:00', '121:00', '-2', '3.5', 0, 7201, 12.5]) {
+      const result = createSongInputSchema.safeParse({ title: 'x', duration: bad });
+      expect(result.success, String(bad)).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.path).toEqual(['duration']);
+        expect(result.error.issues[0]?.message).toMatch(/minutes and seconds/);
+      }
+    }
+  });
+
+  it('is changed and cleared by the edit form, and left alone when only a link is saved', async () => {
+    const song = await create(member, { title: 'Length Changes', duration: '2:00' });
+    const edit = (fields: Record<string, unknown>) =>
+      updateSong(
+        w.ctx(member),
+        updateSongInputSchema.parse({ id: song.id, title: 'Length Changes', ...fields }),
+      );
+    await edit({ duration: '2:30' });
+    expect((await getSong(w.ctx(member), { id: song.id })).durationSeconds).toBe(150);
+    await setSongLink(
+      w.ctx(member),
+      setSongLinkInputSchema.parse({
+        id: song.id,
+        field: 'chordUrl',
+        url: 'https://example.com/c',
+      }),
+    );
+    expect((await getSong(w.ctx(member), { id: song.id })).durationSeconds).toBe(150);
+    await edit({ duration: '' });
+    expect((await getSong(w.ctx(member), { id: song.id })).durationSeconds).toBeNull();
+  });
+
+  it('cannot be stored out of range, whatever the code above does', async () => {
+    const song = await create(member, { title: 'Constraint Check' });
+    for (const bad of [0, -1, 7201]) {
+      await expect(
+        w.db.execute(sql`update songs set duration_seconds = ${bad} where id = ${song.id}`),
+      ).rejects.toThrow();
+    }
+    await w.db.execute(sql`update songs set duration_seconds = 7200 where id = ${song.id}`);
+    expect((await getSong(w.ctx(member), { id: song.id })).durationSeconds).toBe(7200);
+  });
+});

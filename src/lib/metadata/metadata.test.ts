@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { APP } from '@/config/app';
 import { buildUserAgent, CONTACT_MAX_LENGTH, effectiveContact, parseContact } from './contact';
+import type { ProviderFailure } from './failure';
 import { buildQuery, collapse, createMusicBrainzProvider } from './musicbrainz';
 import { createBreaker, createSpacer } from './resilience';
-import { ProviderUnavailableError } from './types';
+import { guardProvider } from './resolve';
+import { ProviderUnavailableError, type SongMetadataProvider } from './types';
 
 // Hand-built from the public MusicBrainz documentation (no live call was made).
 const FIXTURE = {
@@ -250,6 +252,190 @@ describe('MusicBrainz provider', () => {
     await expect(
       search(provider((async () => json({ recordings: [{ id: 1 }] })) as typeof fetch)),
     ).rejects.toThrow('unexpected response');
+  });
+});
+
+describe('MusicBrainz provider: why it could not answer (BR-14.8)', () => {
+  /** The failure a search ends with. */
+  async function failureOf(fetchImpl: typeof fetch, extra = {}): Promise<ProviderFailure> {
+    const error = await search(provider(fetchImpl, extra)).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(ProviderUnavailableError);
+    return (error as ProviderUnavailableError).failure;
+  }
+  const throwing = (code: string) =>
+    (async () => {
+      throw Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(new Error('inner'), { code }),
+      });
+    }) as unknown as typeof fetch;
+
+  it('names a certificate the server does not trust, as an inspecting network presents', async () => {
+    expect(await failureOf(throwing('SELF_SIGNED_CERT_IN_CHAIN'))).toEqual({
+      kind: 'certificate',
+      code: 'SELF_SIGNED_CERT_IN_CHAIN',
+    });
+  });
+
+  it('names a host that cannot be found, and a refused connection', async () => {
+    expect(await failureOf(throwing('ENOTFOUND'))).toEqual({ kind: 'dns', code: 'ENOTFOUND' });
+    expect(await failureOf(throwing('ECONNREFUSED'))).toEqual({
+      kind: 'connection',
+      code: 'ECONNREFUSED',
+    });
+  });
+
+  it('names a timeout', async () => {
+    const hangs = (async (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        // What `fetch` rejects with when its `AbortSignal.timeout` fires.
+        init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    expect(await failureOf(hangs, { timeoutMs: 5 })).toEqual({ kind: 'timeout' });
+  });
+
+  it.each([
+    [429, 'rate_limited'],
+    [503, 'busy'],
+    [403, 'refused'],
+    [500, 'http'],
+  ] as const)('names HTTP %i as %s', async (status, kind) => {
+    expect(await failureOf((async () => json({}, status)) as typeof fetch)).toEqual({
+      kind,
+      code: `HTTP ${status}`,
+    });
+  });
+
+  it('names an answer it cannot read', async () => {
+    expect(
+      await failureOf((async () => new Response('<html>', { status: 200 })) as typeof fetch),
+    ).toEqual({ kind: 'bad_response' });
+  });
+
+  it('reports what the last attempt met', async () => {
+    let call = 0;
+    const thenBusy = (async () => {
+      call += 1;
+      if (call === 1) throw new TypeError('fetch failed');
+      return json({}, 503);
+    }) as unknown as typeof fetch;
+    expect(await failureOf(thenBusy)).toEqual({ kind: 'busy', code: 'HTTP 503' });
+
+    call = 0;
+    const thenGone = (async () => {
+      call += 1;
+      if (call === 1) return json({}, 503);
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
+    }) as unknown as typeof fetch;
+    expect(await failureOf(thenGone)).toEqual({ kind: 'dns', code: 'ENOTFOUND' });
+  });
+});
+
+describe('MusicBrainz provider: the length of a recording (BR-03.13)', () => {
+  const withLengths = (lengths: unknown[]) => ({
+    recordings: lengths.map((length, i) => ({ id: `len-${i}`, title: `Song ${i}`, length })),
+  });
+
+  it('turns milliseconds into whole seconds', async () => {
+    const results = await search(
+      provider((async () => json(withLengths([258_000, 225_499, 225_500]))) as typeof fetch),
+    );
+    expect(results.map((r) => r.durationSeconds)).toEqual([258, 225, 226]);
+  });
+
+  it('leaves out a length that is missing or that the Songbook would refuse', async () => {
+    const results = await search(
+      provider((async () => json(withLengths([null, 0, 400, 7_201_000]))) as typeof fetch),
+    );
+    expect(results.map((r) => r.durationSeconds)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('still reads recordings that carry no length at all', async () => {
+    const results = await search(provider((async () => json(FIXTURE)) as typeof fetch));
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((r) => r.durationSeconds === undefined)).toBe(true);
+  });
+
+  it('keeps the first known length when duplicates collapse', () => {
+    expect(
+      collapse(
+        [
+          { sourceId: '1', title: 'Hello', artist: 'Adele' },
+          { sourceId: '2', title: 'Hello (live)', artist: 'Adele', durationSeconds: 300 },
+          { sourceId: '3', title: 'Hello', artist: 'Adele', durationSeconds: 295 },
+        ],
+        5,
+      ),
+    ).toEqual([{ sourceId: '1', title: 'Hello', artist: 'Adele', durationSeconds: 300 }]);
+  });
+});
+
+describe('guardProvider (BR-14.8)', () => {
+  function guarded(search: SongMetadataProvider['search']) {
+    let now = 0;
+    const breaker = createBreaker({ threshold: 2, cooldownMs: 60_000, now: () => now });
+    const provider = guardProvider({ id: 'fake', label: 'Fake', search }, breaker);
+    const run = () =>
+      provider.search('q', { limit: 8, signal: new AbortController().signal }).then(
+        (found) => found,
+        (e: unknown) => e as ProviderUnavailableError,
+      );
+    return { run, advance: (ms: number) => (now += ms), provider };
+  }
+
+  it('keeps the provider’s id and label', () => {
+    const { provider } = guarded(async () => []);
+    expect(provider).toMatchObject({ id: 'fake', label: 'Fake' });
+  });
+
+  it('pauses after two failures and says which failure caused the pause', async () => {
+    const inner = vi.fn(async (): Promise<never> => {
+      throw new ProviderUnavailableError('HTTP 503', { kind: 'busy', code: 'HTTP 503' });
+    });
+    const { run, advance } = guarded(inner);
+    expect(((await run()) as ProviderUnavailableError).failure.kind).toBe('busy');
+    expect(((await run()) as ProviderUnavailableError).failure.kind).toBe('busy');
+
+    const paused = (await run()) as ProviderUnavailableError;
+    expect(paused.failure).toEqual({ kind: 'paused', last: { kind: 'busy', code: 'HTTP 503' } });
+    // No request was made while paused.
+    expect(inner).toHaveBeenCalledTimes(2);
+
+    advance(60_000);
+    await run();
+    expect(inner).toHaveBeenCalledTimes(3);
+  });
+
+  it('forgets the failure once a search succeeds, and copes with errors of any kind', async () => {
+    let mode: 'ok' | 'odd' = 'odd';
+    const { run, advance } = guarded(async () => {
+      if (mode === 'odd') throw new Error('not a provider error');
+      return [];
+    });
+    expect(await run()).toBeInstanceOf(Error);
+    expect(await run()).toBeInstanceOf(Error);
+    // An error without a kind of its own pauses the search as "could not connect".
+    expect(((await run()) as ProviderUnavailableError).failure).toEqual({
+      kind: 'paused',
+      last: { kind: 'connection' },
+    });
+
+    advance(60_000);
+    mode = 'ok';
+    expect(await run()).toEqual([]);
+    mode = 'odd';
+    expect(await run()).toBeInstanceOf(Error);
+    advance(1);
+    // One failure after a success does not pause anything.
+    mode = 'ok';
+    expect(await run()).toEqual([]);
   });
 });
 

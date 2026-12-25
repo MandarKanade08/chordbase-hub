@@ -57,6 +57,8 @@ beforeAll(async () => {
     chordUrl: 'https://example.com/chords',
     lyricsUrl: 'https://example.com/lyrics',
     notes: 'Intro "slow", then build',
+    // Typed as a member types it; stored and exported as seconds (BR-03.13).
+    duration: '6:30',
   });
   await saveSongSheet(
     ctx(member),
@@ -118,7 +120,17 @@ describe('JSON export (FR-12, BR-12.1)', () => {
   it('matches the published schema and holds all band data', async () => {
     const data = await exportJson(w.ctx(w.admin));
     expect(exportSchema.safeParse(data).success).toBe(true);
-    expect(data.exportVersion).toBe(4);
+    expect(data.exportVersion).toBe(5);
+    // A song's length is in the file in seconds; a song without one says so with null.
+    expect(
+      [...data.songs]
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .map((s) => [s.title, s.durationSeconds]),
+    ).toEqual([
+      ['=HYPERLINK("http://evil.example","x")', null],
+      ['Hotel California', 390],
+      ['Shelved', null],
+    ]);
     // Every member's playlists are in the file, with their owner, order and notes.
     expect(data.playlists.map((p) => p.name).sort()).toEqual(['Ada alone', 'Bo practises']);
     const practice = data.playlists.find((p) => p.name === 'Bo practises');
@@ -225,14 +237,18 @@ describe('CSV export', () => {
     const csv = await exportCsv(w.ctx(w.admin), 'songs');
     const lines = csv.trimEnd().split('\r\n');
     expect(lines[0]).toMatch(/^Title,Artist,Preferred key,Genre,Tags,Chords link,Lyrics link,/);
+    // The length is the last column, so the columns that were there before keep their places.
+    expect(lines[0]).toMatch(/,Times played,Last played,Last key,Length$/);
     expect(lines[0]).not.toContain('Status');
     const hotel = lines.find((l) => l.startsWith('Hotel California'));
     expect(hotel).toContain('classic; slow');
     expect(hotel).toContain('"Intro ""slow"", then build"');
-    expect(hotel).toMatch(/,1,2026-01-10T19:00:00.000Z,Bm$/);
+    // Written with hours, so a spreadsheet reads a length of time and not a time of day.
+    expect(hotel).toMatch(/,1,2026-01-10T19:00:00.000Z,Bm,0:06:30$/);
     expect(csv).toContain(`"'=HYPERLINK(""http://evil.example"",""x"")"`);
     expect(csv).toContain("'@admin");
-    expect(lines.find((l) => l.startsWith('Shelved'))).toContain(',yes,0,');
+    // A song without a length leaves the cell empty.
+    expect(lines.find((l) => l.startsWith('Shelved'))).toMatch(/,yes,0,,,$/);
   });
 
   it('writes performances (played and skipped only), oldest first', async () => {
@@ -253,7 +269,7 @@ describe('CSV export', () => {
     const row = toCsv(cancelled, 'songs')
       .split('\r\n')
       .find((l) => l.startsWith('Hotel California'));
-    expect(row).toMatch(/,0,,$/);
+    expect(row).toMatch(/,0,,,0:06:30$/);
   });
 });
 
@@ -273,6 +289,13 @@ describe('export helpers', () => {
     );
   });
 });
+
+/** A song as the releases before version 5 exported it: without a length. */
+const withoutLength = (song: Record<string, unknown>): Record<string, unknown> => {
+  const old = { ...song };
+  delete old.durationSeconds;
+  return old;
+};
 
 describe('restore (BR-12.3)', () => {
   it('round-trips: export → restore into an empty database → identical export', async () => {
@@ -332,7 +355,8 @@ describe('restore (BR-12.3)', () => {
 
   it('rejects files it does not understand', async () => {
     expect(() => parseExport('not json')).toThrow(/not valid JSON/);
-    expect(() => parseExport('{"exportVersion":5}')).toThrow(/version 5/);
+    expect(() => parseExport('{"exportVersion":6}')).toThrow(/version 6/);
+    expect(() => parseExport('{"exportVersion":5}')).toThrow(/does not match/);
     expect(() => parseExport('{"exportVersion":4}')).toThrow(/does not match/);
     expect(() => parseExport('{"exportVersion":3}')).toThrow(/does not match/);
     expect(() => parseExport('{"exportVersion":2}')).toThrow(/does not match/);
@@ -378,6 +402,7 @@ describe('restore (BR-12.3)', () => {
       songs: current.songs.map((song) => {
         const old: Record<string, unknown> = { ...song, status: 'ready' };
         delete old.lyricsUrl;
+        delete old.durationSeconds;
         return old;
       }),
     };
@@ -391,6 +416,7 @@ describe('restore (BR-12.3)', () => {
       ['nomail', null], // no email in the file: the ID comes from the name
     ]);
     expect(parsed.songs.every((s) => s.lyricsUrl === null && !('status' in s))).toBe(true);
+    expect(parsed.songs.every((s) => s.durationSeconds === null)).toBe(true);
     expect(parsed.songSheets).toEqual([]);
 
     const fresh = await createTestDb();
@@ -414,12 +440,17 @@ describe('restore (BR-12.3)', () => {
 
   it('still restores a version 2 file, which has no chord sheets', async () => {
     const current = await collectExport(w.db, w.band, w.clock.now());
-    const v2: Record<string, unknown> = { ...current, exportVersion: 2 };
+    const v2: Record<string, unknown> = {
+      ...current,
+      exportVersion: 2,
+      songs: current.songs.map(withoutLength),
+    };
     delete v2.songSheets;
     const parsed = parseExport(JSON.stringify(v2));
     expect(parsed.exportVersion).toBe(EXPORT_VERSION);
     expect(parsed.songSheets).toEqual([]);
-    expect(parsed.songs).toEqual(current.songs);
+    // Everything about the songs is as in the file; the length, which it never had, is "not known".
+    expect(parsed.songs).toEqual(current.songs.map((s) => ({ ...s, durationSeconds: null })));
     const fresh = await createTestDb();
     try {
       const summary = await restoreExport(fresh.db, parsed, {});
@@ -431,7 +462,11 @@ describe('restore (BR-12.3)', () => {
 
   it('still restores a version 3 file, which has no personal playlists', async () => {
     const current = await collectExport(w.db, w.band, w.clock.now());
-    const v3: Record<string, unknown> = { ...current, exportVersion: 3 };
+    const v3: Record<string, unknown> = {
+      ...current,
+      exportVersion: 3,
+      songs: current.songs.map(withoutLength),
+    };
     delete v3.playlists;
     delete v3.playlistItems;
     const parsed = parseExport(JSON.stringify(v3));
@@ -445,6 +480,52 @@ describe('restore (BR-12.3)', () => {
       expect(summary).toMatchObject({ songs: current.songs.length, songSheets: 1, playlists: 0 });
     } finally {
       await fresh.close();
+    }
+  });
+
+  it('still restores a version 4 file, which has no song lengths', async () => {
+    const current = await collectExport(w.db, w.band, w.clock.now());
+    expect(current.songs.some((s) => s.durationSeconds !== null)).toBe(true);
+    // The same data as the release before song lengths wrote it.
+    const v4 = { ...current, exportVersion: 4, songs: current.songs.map(withoutLength) };
+    const parsed = parseExport(JSON.stringify(v4));
+    expect(parsed.exportVersion).toBe(EXPORT_VERSION);
+    expect(parsed.songs).toEqual(current.songs.map((s) => ({ ...s, durationSeconds: null })));
+    // Nothing else is touched on the way.
+    expect({ ...parsed, songs: [], exportVersion: 0 }).toEqual({
+      ...current,
+      songs: [],
+      exportVersion: 0,
+    });
+
+    const fresh = await createTestDb();
+    try {
+      const summary = await restoreExport(fresh.db, parsed, {
+        adminPassword: 'a brand new password',
+      });
+      expect(summary).toMatchObject({
+        songs: current.songs.length,
+        songSheets: 1,
+        playlists: 2,
+        signInLoginId: 'ada',
+      });
+      const lengths = rowsOf<{ n: string }>(
+        await fresh.db.execute(
+          sql`select count(*)::text as n from songs where duration_seconds is not null`,
+        ),
+      );
+      expect(lengths[0]?.n).toBe('0');
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it('refuses a song length the app itself would refuse', async () => {
+    const original = await collectExport(w.db, w.band, w.clock.now());
+    for (const bad of [0, -5, 7201, 12.5, '3:45']) {
+      const file = structuredClone(original) as unknown as { songs: Record<string, unknown>[] };
+      file.songs[0]!.durationSeconds = bad;
+      expect(() => parseExport(JSON.stringify(file)), String(bad)).toThrow(/durationSeconds/);
     }
   });
 
@@ -550,7 +631,7 @@ describe('CSV edge cases', () => {
     const row = toCsv(crafted, 'songs')
       .split('\r\n')
       .find((l) => l.startsWith('Hotel California'));
-    expect(row).toMatch(/,3,2026-01-20T19:00:00.000Z,C$/);
+    expect(row).toMatch(/,3,2026-01-20T19:00:00.000Z,C,0:06:30$/);
     // The orphaned item has no event, so it cannot appear in the performances list either.
     expect(toCsv(crafted, 'performances')).not.toContain(',Z,');
     // A song missing from the list still produces a row with blank names.
