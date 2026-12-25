@@ -28,7 +28,11 @@ export const ACCOUNT_LINKS = [
 ] as const;
 
 /** Only admins see these (the pages and services enforce it too). */
-export const ADMIN_LINKS = [{ href: '/settings', label: 'Settings' }] as const;
+export const ADMIN_LINKS = [
+  // The activity log (FR-13): who changed what. For whoever looks after the band.
+  { href: '/activity', label: 'Activity' },
+  { href: '/settings', label: 'Settings' },
+] as const;
 
 export function accountLinks(isAdmin: boolean): readonly { href: string; label: string }[] {
   return isAdmin ? [...ACCOUNT_LINKS, ...ADMIN_LINKS] : ACCOUNT_LINKS;

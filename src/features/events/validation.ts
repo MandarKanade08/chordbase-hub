@@ -26,7 +26,35 @@ const eventFields = {
   description: optionalText(2000),
 };
 
-export const createEventInputSchema = z.object(eventFields);
+export const COPY_SOURCES = ['event', 'playlist'] as const;
+export type CopySource = { kind: (typeof COPY_SOURCES)[number]; id: string };
+
+/**
+ * "Start the setlist from" on the create form (BR-06.6): `event:<id>` or `playlist:<id>`, as the
+ * select posts it. Blank means an empty setlist.
+ */
+const copyFrom = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .max(60)
+    .transform((value, ctx): CopySource => {
+      const [kind, id, ...rest] = value.split(':');
+      if (
+        rest.length === 0 &&
+        (kind === 'event' || kind === 'playlist') &&
+        idSchema.safeParse(id).success
+      ) {
+        return { kind, id: id as string };
+      }
+      ctx.addIssue({ code: 'custom', message: 'Choose a setlist or a playlist from the list.' });
+      return z.NEVER;
+    })
+    .optional(),
+);
+
+export const createEventInputSchema = z.object({ ...eventFields, copyFrom });
 export const updateEventInputSchema = z.object({ id: idSchema, ...eventFields });
 export const eventIdInputSchema = z.object({ id: idSchema });
 export const setEventStatusInputSchema = z.object({

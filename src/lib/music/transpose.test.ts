@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSheet } from './sheet';
+import { parseSheet, type SheetLine } from './sheet';
 import {
   spellingForKey,
   transposeChord,
@@ -99,5 +99,55 @@ describe('transposeSheet', () => {
   it('goes there and back to the sheet as written', () => {
     const there = transposeSheet(lines, 5, 'G');
     expect(transposeSheet(there, -5, 'C')).toEqual(lines);
+  });
+});
+
+describe('transposeSheet: chords attached to words (BR-18.13)', () => {
+  const lyrics: SheetLine[] = [
+    {
+      kind: 'lyrics',
+      words: [
+        [{ chord: 'Am', text: 'Hello ' }],
+        [
+          { chord: '', text: 'dar' },
+          { chord: 'G/B', text: 'ling ' },
+        ],
+        [{ chord: '(C)', text: 'la ' }],
+        [{ chord: 'F G', text: 'la ' }],
+        [{ chord: 'N.C.', text: 'wait ' }],
+        [{ chord: '|', text: '' }],
+      ],
+    },
+    { kind: 'text', text: 'Am I the only one' },
+  ];
+  const chords = (lines: SheetLine[]) =>
+    lines.flatMap((line) =>
+      line.kind === 'lyrics' ? line.words.flat().map((part) => part.chord) : [],
+    );
+
+  it('moves every chord and leaves the words, bar marks and plain lines alone', () => {
+    const moved = transposeSheet(lyrics, 2, 'C');
+    expect(chords(moved)).toEqual(['Bm', '', 'A/C#', '(D)', 'G A', 'N.C.', '|']);
+    const [first, second] = moved as [Extract<SheetLine, { kind: 'lyrics' }>, SheetLine];
+    expect(first.words.flat().map((part) => part.text)).toEqual(
+      (lyrics[0] as Extract<SheetLine, { kind: 'lyrics' }>).words.flat().map((part) => part.text),
+    );
+    // A chord name that merely appears in a line of words is not a chord.
+    expect(second).toEqual({ kind: 'text', text: 'Am I the only one' });
+  });
+
+  it('spells for the key the sheet lands in, and does not touch what it was given', () => {
+    const copy = structuredClone(lyrics);
+    expect(chords(transposeSheet(lyrics, 1, 'G'))).toEqual([
+      'Bbm',
+      '',
+      'Ab/C',
+      '(Db)',
+      'Gb Ab',
+      'N.C.',
+      '|',
+    ]);
+    expect(lyrics).toEqual(copy);
+    expect(transposeSheet(lyrics, 0, 'C')).toBe(lyrics);
   });
 });

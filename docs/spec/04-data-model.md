@@ -5,7 +5,7 @@ Status: Draft v0.3. PostgreSQL (Neon in production, PGlite in tests). Schema is 
 ## Principles
 
 1. **Separate concepts** — Song (catalogue) vs. Setlist item (plan, votes and performance of a song at one event). Suggestions as a separate concept were removed in v0.3. See [ADR-0006](../adr/0006-song-suggestion-performance-separation.md) (amended) and [ADR-0016](../adr/0016-event-scoped-informational-votes.md).
-2. **Derive, don't store** — last played, times played, previous keys, longest gap, readiness: computed from `setlist_items`.
+2. **Derive, don't store** — last played, times played, previous keys, longest gap: computed from `setlist_items`. The length of a set is the sum of its songs' lengths, added up on read (BR-07.8).
 3. **Every business row has `band_id`**, and cross-table foreign keys are *composite* `(band_id, id)` so a row can never reference another band's data (defence in depth for future multi-band).
 4. **No hard deletes of history** — archive columns, cancel statuses.
 5. **Auth tables belong to the auth library** (Better Auth: `user`, `session`, `account`, `verification`). App tables reference `user.id` (text). Only `src/lib/auth/` touches auth tables directly. One column there is ours: `user.username`, the **login ID** (text, not null, unique, check `^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$`), declared to the library as an additional field so its schema check accepts it. `user.email` stays not null and unique because the library requires it; a member without an email holds the placeholder `<user id>@no-email.invalid`, which never leaves `src/lib/auth` ([ADR-0020](../adr/0020-login-id-and-optional-email.md)).
@@ -56,6 +56,7 @@ Legend: **PK** primary key · **FK** foreign key · `?` nullable · all `created
 | `genre?` | text | ≤ 60 |
 | `tags` | text[] not null default `{}` | each ≤ 30 chars, max 10, lower-cased |
 | `preferred_key?` | text | [key format](#musical-key-format) |
+| `duration_seconds?` | int | How long the song runs, in whole seconds; null = not known. Check 1–7200 (BR-03.13). Migration `0010_song_length` |
 | `notes?` | text | ≤ 4000 |
 | `external_source?`, `external_id?` | text | Informational reference to where the metadata came from (e.g. `musicbrainz` + recording MBID). Never unique, never used for identity ([FR-14](01-functional-requirements.md#fr-14-song-search-and-external-metadata-musicbrainz--mvp)) |
 | `archived_at?` | timestamptz | non-null = archived (admin action) |
@@ -98,7 +99,7 @@ Constraints/indexes: **unique `(band_id, id)`** (target of composite FKs) · ind
 `id` PK · `band_id` · `playlist_id` · `song_id` · `position` int (≥ 1, check) · `note?` text (≤ 200, check) · `created_at` · `updated_at`. Composite FK `(band_id, playlist_id)→playlists(band_id, id)` **on delete cascade**; composite FK `(band_id, song_id)→songs(band_id, id)` on delete restrict. **unique `(playlist_id, position)` deferrable initially deferred** (hand-written in migration `0009`, as for setlists); **unique `(playlist_id, song_id)`**. Not read by any statistic.
 
 ### `activity_events`
-`id` PK · `band_id` · `actor_id` · `verb` text · `entity_type` text · `entity_id` uuid? · `summary` text (snapshot, e.g. "Arjun added Hotel California to Friday Jam") · `created_at`. Index `(band_id, created_at desc)`. Append-only; written in the same transaction as the mutation.
+`id` PK · `band_id` · `actor_id` · `verb` text · `entity_type` text · `entity_id` uuid? · `summary` text (snapshot, e.g. "Arjun added Hotel California to Friday Jam") · `created_at`. Index `(band_id, created_at desc)`. Append-only; written in the same transaction as the mutation. Read by the admins' activity page only (FR-13, [ADR-0027](../adr/0027-activity-page-for-admins.md)), newest first by `(created_at, id)`; the first part of `verb` (`song`, `event`, `setlist`, `performance`, `vote`, `member`, `band`, `settings`, `export`) is what the page filters on.
 
 ### `rate_limits`
 `key` text PK (e.g. `signin:<account-hash>:<ip-hash>`; hashed so no PII is stored) · `count` int · `window_start` timestamptz. Used for sign-in, link-redemption and per-member online-search (10/min) throttling without Redis ([ADR-0004](../adr/0004-authentication.md)). Not band-scoped; rows older than 1 day are purged opportunistically on write.
@@ -173,3 +174,10 @@ Longest gap is computed in TypeScript from the ordered play dates of one song (`
 
 - No migration. Recording uses the `actual_key`, `performance_notes`, `is_unplanned`, `recorded_by` and `recorded_at` columns added in `0004`. Moving an item to `planned` clears the last four; `skipped` keeps notes and the recorder but no key (the constraint allows an actual key only on played items).
 - The reference query above is implemented as correlated sub-selects (`src/features/songs/plays.ts`) so it can be filtered and sorted inside the list query. Latest key = key of the most recent played item (ties by position).
+
+## Implementation notes (song length, migration 0010)
+
+- Migration `0010_song_length` adds `songs.duration_seconds` (nullable integer) and the check `songs_duration_range` (1 to 7200). It rewrites no row: every existing song keeps all its values and has "not known" (null) in the new column. The previous release never names the column, so it keeps reading and writing songs on the migrated database; a test applies the migration to a database that already holds songs and then inserts one the old way (`src/db/migrations.test.ts`).
+- No other table changed for the event tools, the wrapped chord sheets, the activity page or the installable app: starting an event from another list writes ordinary `setlist_items`; wrapping, ChordPro and the scroll's pace are decided when a sheet is shown and the stored text stays as typed; the activity page reads rows that have been written since migration `0002`.
+- Export format version 5 adds `durationSeconds` to each song. Restore brings a version 1 to 4 file forward by giving every song `null` there.
+- `metadata_cache.results` may now carry `durationSeconds` per candidate. Entries cached before this release lack it and are simply shown without a length until they expire (7 days).

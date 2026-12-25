@@ -23,6 +23,7 @@
     "db:restore": "tsx scripts/restore.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:songs": "tsx scripts/seed-songs.ts",
+    "icons": "tsx scripts/make-icons.ts",
     "audit": "npm audit --omit=dev",
     "verify": "npm run lint && npm run typecheck && npm run format:check && npm run test:coverage && npm run build && npm run docs:check && npm run deps:check"
   },

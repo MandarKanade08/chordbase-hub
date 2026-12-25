@@ -38,6 +38,8 @@ export const songs = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     preferredKey: text('preferred_key'),
+    /** How long the song runs, in whole seconds; null = not known (BR-03.13). */
+    durationSeconds: integer('duration_seconds'),
     notes: text('notes'),
     /** Where metadata came from (e.g. musicbrainz + recording id). Informational only (FR-14). */
     externalSource: text('external_source'),
@@ -61,6 +63,8 @@ export const songs = pgTable(
     index('songs_band_archived_idx').on(t.bandId, t.archivedAt),
     check('songs_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('songs_tags_max', sql`cardinality(${t.tags}) <= 10`),
+    // Two hours at most (DURATION_MAX_SECONDS); a null passes, as for every check.
+    check('songs_duration_range', sql`${t.durationSeconds} between 1 and 7200`),
   ],
 );
 

@@ -15,6 +15,8 @@ interface Draft {
   title: string;
   artist?: string;
   genre?: string;
+  /** Length in seconds, from an online result. */
+  durationSeconds?: number;
   chordUrl?: string;
   source?: string;
   externalId?: string;
@@ -52,6 +54,7 @@ export function AddSongFlow({ isAdmin }: { isAdmin: boolean }) {
       title: candidate.title,
       artist: candidate.artist,
       genre: candidate.genre,
+      durationSeconds: candidate.durationSeconds,
       source: candidate.source,
       externalId: candidate.externalId,
       from: 'online',
@@ -155,6 +158,7 @@ export function AddSongFlow({ isAdmin }: { isAdmin: boolean }) {
               title: draft.title,
               artist: draft.artist,
               genre: draft.genre,
+              durationSeconds: draft.durationSeconds,
               chordUrl: draft.chordUrl,
             })}
           />

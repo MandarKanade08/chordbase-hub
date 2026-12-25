@@ -84,3 +84,76 @@ describe('0005: login IDs for members who already exist (ADR-0020)', () => {
     expect(rows).toEqual([{ n: 0 }]);
   });
 });
+
+describe('0010: song length on a Songbook that is in use (BR-03.13)', () => {
+  /** A band, a member and two songs, stored the way the release before 0010 stored them. */
+  async function seedBeforeLengths(): Promise<string> {
+    await applyMigrations(client, 0, 9);
+    await client.query(
+      `insert into "user" (id, name, email, username) values ('u-1', 'Ada', 'ada@example.com', 'ada')`,
+    );
+    const { rows } = await client.query<{ id: string }>(
+      `insert into bands (name) values ('The Band') returning id`,
+    );
+    const bandId = rows[0]!.id;
+    for (const [title, key] of [
+      ['Hotel California', 'Bm'],
+      ['Dus Bahane', null],
+    ]) {
+      await client.query(
+        `insert into songs (band_id, title, normalized_title, preferred_key, tags, created_by, updated_by)
+         values ($1, $2, lower($2), $3, '{classic}', 'u-1', 'u-1')`,
+        [bandId, title, key],
+      );
+    }
+    return bandId;
+  }
+  const songs = () =>
+    client.query<Record<string, unknown>>(
+      `select title, normalized_title, preferred_key, tags, created_by, duration_seconds
+       from songs order by title`,
+    );
+
+  it('keeps every song as it was and marks its length as not known', async () => {
+    await seedBeforeLengths();
+    const before = await client.query(`select * from songs order by title`);
+
+    await applyMigrations(client, 10, 10);
+
+    const after = await client.query<Record<string, unknown>>(`select * from songs order by title`);
+    // The same rows with the same values, plus the one new column.
+    const withoutLength = after.rows.map((row) => {
+      const rest = { ...row };
+      delete rest.duration_seconds;
+      return rest;
+    });
+    expect(withoutLength).toEqual(before.rows);
+    expect((await songs()).rows.map((r) => r.duration_seconds)).toEqual([null, null]);
+  });
+
+  it('lets the previous release keep writing songs, and guards the range of the new column', async () => {
+    const bandId = await seedBeforeLengths();
+    await applyMigrations(client, 10, 10);
+
+    // An insert that does not know the column, as the release before this one sends it.
+    await client.query(
+      `insert into songs (band_id, title, normalized_title, created_by, updated_by)
+       values ($1, 'Added by the old release', 'added by the old release', 'u-1', 'u-1')`,
+      [bandId],
+    );
+    expect((await songs()).rows).toHaveLength(3);
+
+    const setLength = (seconds: number | null) =>
+      client.query(`update songs set duration_seconds = $1 where title = 'Dus Bahane'`, [seconds]);
+    await expect(setLength(0)).rejects.toThrow();
+    await expect(setLength(7201)).rejects.toThrow();
+    await expect(setLength(245)).resolves.toBeDefined();
+    await expect(setLength(null)).resolves.toBeDefined();
+  });
+
+  it('applies to an empty database', async () => {
+    await applyMigrations(client, 0, 10);
+    const { rows } = await client.query(`select count(*)::int as n from songs`);
+    expect(rows).toEqual([{ n: 0 }]);
+  });
+});

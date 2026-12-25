@@ -15,6 +15,7 @@ import { getUserSummaries } from '../auth/accounts';
 import { requireActor, type Actor } from '../authz';
 import type { Clock } from '../clock';
 import type { Db } from '../db/types';
+import { formatClock } from '../music/duration';
 import { defineOperation } from '../operations';
 import { DomainError } from '../result';
 import { EXPORT_VERSION, type BandExport } from './format';
@@ -138,6 +139,7 @@ async function readExport(db: Db, bandId: string, now: Date): Promise<BandExport
       genre: s.genre,
       tags: s.tags,
       preferredKey: s.preferredKey,
+      durationSeconds: s.durationSeconds,
       notes: s.notes,
       externalSource: s.externalSource,
       externalId: s.externalId,
@@ -286,6 +288,8 @@ export function toCsv(data: BandExport, kind: CsvKind): string {
         'Times played',
         'Last played',
         'Last key',
+        // Added last, so the columns a saved spreadsheet import knows keep their places.
+        'Length',
       ]),
     ];
     for (const s of data.songs) {
@@ -306,6 +310,7 @@ export function toCsv(data: BandExport, kind: CsvKind): string {
           p?.count ?? 0,
           p?.last ?? '',
           p?.key,
+          s.durationSeconds ? formatClock(s.durationSeconds) : '',
         ]),
       );
     }

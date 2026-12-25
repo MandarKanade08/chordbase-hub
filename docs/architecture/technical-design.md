@@ -39,7 +39,8 @@ src/
 ├── app/                      # Next.js routes only: thin pages, layouts, route handlers
 │   ├── (public)/             # login, setup, join, reset
 │   ├── (app)/                # authenticated shell: home, songs, events, members, settings
-│   └── api/                  # health, export (no auth HTTP surface: ADR-0004)
+│   ├── api/                  # health, export, an event's calendar file (no auth HTTP surface: ADR-0004)
+│   └── manifest.ts           # web app manifest; the icons are files in /public (ADR-0026)
 ├── features/                 # ONE FOLDER PER FEATURE  (the unit of change)
 │   ├── songs/
 │   │   ├── schema.ts         # Drizzle tables for this feature (re-exported by src/db/schema)
@@ -55,7 +56,8 @@ src/
 │   ├── authz.ts              # Actor + authorize(role): the pure rule every service calls first
 │   ├── rate-limit/           # DB-backed fixed-window counters (sign-in, link redemption)
 │   ├── db/                   # client factory (standard pg driver in prod, embedded PGlite in dev/test), health, types
-│   ├── text/ music/          # pure helpers: normalize, key
+│   ├── text/ music/          # pure helpers: normalize, key, chord sheets, song length
+│   ├── calendar/             # an event as an iCalendar file (pure)
 │   ├── result.ts             # ActionResult, error codes, helpers
 │   ├── clock.ts              # injectable time
 │   ├── operations.ts         # registry of all commands (drives the authz matrix test)

@@ -17,6 +17,7 @@ import { PlaylistView } from '@/features/playlists/components/playlist-view';
 import { SearchBox } from '@/features/songs/components/search-box';
 import { listSongs } from '@/features/songs/service';
 import { listSongsInputSchema } from '@/features/songs/validation';
+import { describeTotal, sumDurations } from '@/lib/music/duration';
 import { DomainError } from '@/lib/result';
 
 export const metadata: Metadata = { title: 'Playlist' };
@@ -63,13 +64,19 @@ export default async function PlaylistPage({
   const count = playlist.items.length;
   const full = count >= LIMITS.maxPlaylistSongs;
   const first = playlist.items[0];
+  // How long the playlist runs, from the lengths the band has noted on its songs (BR-07.8).
+  const length = describeTotal(
+    sumDurations(playlist.items.map((item) => item.song.durationSeconds)),
+  );
+  // An event can start with these songs (BR-06.6); archived ones would be left out.
+  const usable = playlist.items.some((item) => !item.song.archived);
 
   return (
     <div className="space-y-8">
       <PageHeader
         back={{ href: '/playlists', label: 'My playlists' }}
         title={playlist.name}
-        description={`${count === 0 ? 'No songs yet' : `${count} song${count === 1 ? '' : 's'}`} · Only you can see this`}
+        description={`${count === 0 ? 'No songs yet' : `${count} song${count === 1 ? '' : 's'}`}${length ? ` · ${length}` : ''} · Only you can see this`}
         action={
           first && (
             <Link href={playlistPlayHref(playlist.id, first.song.id)} className={buttonVariants()}>
@@ -95,6 +102,19 @@ export default async function PlaylistPage({
           playlistId={playlist.id}
           items={playlist.items}
         />
+      )}
+
+      {usable && (
+        <p className="text-sm text-muted-foreground">
+          Playing these with the band?{' '}
+          <Link
+            href={`/events/new?from=playlist:${playlist.id}`}
+            className="font-medium text-foreground underline"
+          >
+            Create an event from this playlist
+          </Link>
+          . The band sees the songs of the event, never this playlist or your notes.
+        </p>
       )}
 
       <Section title="Add songs" id="add-songs">

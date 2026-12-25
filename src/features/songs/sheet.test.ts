@@ -44,6 +44,7 @@ describe('chord sheets (FR-18)', () => {
         title: 'No Sheet Yet',
         artist: 'Someone',
         preferredKey: 'G',
+        durationSeconds: null,
         archived: false,
       },
       sheet: null,

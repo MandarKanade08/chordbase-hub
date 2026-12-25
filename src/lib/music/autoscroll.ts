@@ -17,6 +17,16 @@ export const MAX_STEP_MS = 250;
  */
 export const HAND_SCROLL_TOLERANCE = 2;
 
+/**
+ * The speed, in pixels per second, at which a sheet reaches its end when the song does
+ * (BR-18.12): the distance still to travel from the top, spread over the song's length. Zero
+ * when there is nothing to scroll or no length to go by.
+ */
+export function fitSpeed(distance: number, seconds: number): number {
+  if (!(distance > 0) || !(seconds > 0)) return 0;
+  return distance / seconds;
+}
+
 export interface ScrollState {
   /** Time of the previous step, in milliseconds. */
   last: number;
