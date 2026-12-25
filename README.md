@@ -1,19 +1,19 @@
 # ChordBase Hub
 
-A small shared workspace for a band: **find** songs (including online search via MusicBrainz) and keep one shared Songbook, **prepare** setlists for events and see who is interested in each song, and **remember** what was actually played — when, in which key, and how it went. Built to be used on a phone, and to cost nothing to run.
+A small shared workspace for a band: **find** songs (including online search via MusicBrainz) and keep one shared Songbook, **prepare** setlists for events and see who is interested in each song, and **remember** what was actually played — when, in which key, and how it went. Built to be used on a phone (it installs to the home screen with its own icon), and to cost nothing to run.
 
 > **Project status: milestones M0 (scaffold), M1 (auth and members), M2 (Songbook), M3 (online song search), M4 (events, setlists and votes), M5 (performance and history) and M6 (Home, settings, export) complete.** The spec, ADRs, technical design and guides are in [`docs/`](docs/README.md); features arrive milestone by milestone ([roadmap](docs/spec/07-roadmap-and-traceability.md)). This repository is local-only until its owner publishes it; the CI/CD pipeline and dependency automation are ready for that day ([publishing guide](docs/guides/publishing.md)).
 
 ## Highlights (MVP)
 
 - One shared **Songbook** with duplicate detection, search and filters; every song shows how often it was played
-- **Chord sheets** typed into the app, medleys included, with a full-screen play view that scrolls by itself
+- **Chord sheets** typed or pasted into the app (plain text or ChordPro), medleys included, with a full-screen play view that scrolls by itself, transposes, wraps lines on a phone and can finish with the song
 - **Chords and lyrics links** on every song, one-tap searches for them, and **quick add** by pasting an Ultimate Guitar link
 - **Online song search** (MusicBrainz) while adding songs: Songbook matches first, then online results, or add manually
-- **Events and setlists** with drag-and-drop (and button) reordering, planned keys, chord/lyrics/YouTube/Spotify links on every row
+- **Events and setlists** with drag-and-drop (and button) reordering, planned keys, the length of the set, chord/lyrics/YouTube/Spotify links on every row; start from an earlier setlist, copy the setlist as text for the group chat, download the event for a calendar
 - **Votes on setlist songs**: each member can mark *Interested / Not interested*; everyone can see them (view only)
 - **Performance tracking**: played / skipped, actual key, notes; history derived automatically
-- Invite-link onboarding, sign-in with a **login ID** (email optional), member profiles with a picture, instruments and bio, two roles (admin/member), data export
+- Invite-link onboarding, sign-in with a **login ID** (email optional), member profiles with a picture, instruments and bio, two roles (admin/member), an activity page for admins, data export
 
 ## Stack
 

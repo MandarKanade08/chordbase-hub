@@ -68,6 +68,8 @@ export interface SongDetail extends SongSummary, SongHistory {
   lyricsUrl: string | null;
   youtubeUrl: string | null;
   spotifyUrl: string | null;
+  /** Length in seconds; `null` = not known (BR-03.13). */
+  durationSeconds: number | null;
   notes: string | null;
   externalSource: string | null;
   externalId: string | null;
@@ -219,6 +221,7 @@ export async function createSong(ctx: SongsCtx, input: CreateSongInput): Promise
         genre: input.genre ?? null,
         tags: input.tags,
         preferredKey: input.preferredKey ?? null,
+        durationSeconds: input.duration ?? null,
         notes: input.notes ?? null,
         externalSource: input.externalSource ?? null,
         externalId: input.externalId ?? null,
@@ -259,6 +262,7 @@ export async function updateSong(ctx: SongsCtx, input: UpdateSongInput): Promise
         genre: input.genre ?? null,
         tags: input.tags,
         preferredKey: input.preferredKey ?? null,
+        durationSeconds: input.duration ?? null,
         notes: input.notes ?? null,
         updatedBy: actor.userId,
         updatedAt: ctx.clock.now(),
@@ -350,6 +354,7 @@ export async function addStarterSongbook(
           genre: input.genre ?? null,
           tags: input.tags,
           preferredKey: input.preferredKey ?? null,
+          durationSeconds: input.duration ?? null,
           notes: input.notes ?? null,
           createdBy: actor.userId,
           // A millisecond apart, so "recently added" lists them in the order of the list.
@@ -422,6 +427,7 @@ export async function getSong(ctx: SongsCtx, input: { id: string }): Promise<Son
     lyricsUrl: row.lyricsUrl,
     youtubeUrl: row.youtubeUrl,
     spotifyUrl: row.spotifyUrl,
+    durationSeconds: row.durationSeconds,
     notes: row.notes,
     externalSource: row.externalSource,
     externalId: row.externalId,
@@ -544,6 +550,8 @@ export interface SongBrief {
   lyricsUrl: string | null;
   youtubeUrl: string | null;
   spotifyUrl: string | null;
+  /** Length in seconds; `null` = not known (BR-03.13). */
+  durationSeconds: number | null;
   /** The song has a chord sheet typed in the app (FR-18). */
   hasSheet: boolean;
   archived: boolean;
@@ -579,6 +587,7 @@ export async function getSongBriefs(
         lyricsUrl: row.lyricsUrl,
         youtubeUrl: row.youtubeUrl,
         spotifyUrl: row.spotifyUrl,
+        durationSeconds: row.durationSeconds,
         hasSheet: withSheet.has(row.id),
         archived: row.archivedAt !== null,
       },

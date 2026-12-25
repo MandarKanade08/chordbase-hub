@@ -157,17 +157,89 @@ describe('online search', () => {
   it('fails soft when the provider is unavailable and does not cache the failure (AC-14.2)', async () => {
     const onError = vi.fn();
     const { provider, search } = fakeProvider(async () => {
-      throw new ProviderUnavailableError('HTTP 503');
+      throw new ProviderUnavailableError('HTTP 503', { kind: 'busy', code: 'HTTP 503' });
     });
     const q = uniqueQuery('down');
     const result = await searchSongMetadata(ctxFor(member, ready(provider), onError), { q });
-    expect(result).toEqual({ status: 'unavailable', candidates: [], fromCache: false });
+    expect(result).toEqual({
+      status: 'unavailable',
+      candidates: [],
+      fromCache: false,
+      // The screen says why, and gives whoever runs the app a code to go by (BR-14.8).
+      reason: {
+        kind: 'busy',
+        message: 'Fake Catalogue is busy or down right now.',
+        code: 'HTTP 503',
+      },
+    });
     expect(onError).toHaveBeenCalledTimes(1);
 
     search.mockImplementation(async () => CANDIDATES);
     const retry = await searchSongMetadata(ctxFor(member, ready(provider)), { q });
     expect(retry.status).toBe('ok');
     expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the reason for every kind of failure, and never more than that (BR-14.8)', async () => {
+    // A member of their own, so these searches do not use up another test's allowance.
+    const asker = await w.addMember('why@example.com', 'Why');
+    const reasonFor = async (error: unknown) => {
+      const { provider } = fakeProvider(async () => {
+        throw error;
+      });
+      const result = await searchSongMetadata(ctxFor(asker, ready(provider)), {
+        q: uniqueQuery('why'),
+      });
+      expect(result.status).toBe('unavailable');
+      return result.reason;
+    };
+
+    // A network that inspects HTTPS: the case this app meets on an office network.
+    expect(
+      await reasonFor(
+        new ProviderUnavailableError('network error or timeout', {
+          kind: 'certificate',
+          code: 'SELF_SIGNED_CERT_IN_CHAIN',
+        }),
+      ),
+    ).toEqual({
+      kind: 'certificate',
+      message: expect.stringContaining('certificate it does not trust'),
+      code: 'SELF_SIGNED_CERT_IN_CHAIN',
+    });
+
+    // Paused by the circuit breaker: the reason that opened it comes along.
+    const paused = await reasonFor(
+      new ProviderUnavailableError('circuit open', { kind: 'paused', last: { kind: 'timeout' } }),
+    );
+    expect(paused?.kind).toBe('paused');
+    expect(paused?.message).toMatch(/paused for a minute.*did not answer in time/);
+    expect(paused).not.toHaveProperty('code');
+
+    // An error that is not the provider's own: still a reason, without its message or stack.
+    const other = await reasonFor(new Error('secret detail in /srv/app/config'));
+    expect(other).toEqual({
+      kind: 'connection',
+      message: 'The app could not connect to Fake Catalogue.',
+    });
+    expect(JSON.stringify(other)).not.toContain('secret');
+
+    // A provider error without a kind (older code, tests) defaults to "could not connect".
+    expect((await reasonFor(new ProviderUnavailableError('whatever')))?.kind).toBe('connection');
+  });
+
+  it('passes the length of a recording on, when the source knows it (BR-03.13)', async () => {
+    const { provider } = fakeProvider(async () => [
+      { sourceId: 'len-1', title: 'Timed Song', artist: 'Someone', durationSeconds: 225 },
+      { sourceId: 'len-2', title: 'Untimed Song', artist: 'Someone' },
+    ]);
+    const timer = await w.addMember('timer@example.com', 'Timer');
+    const result = await searchSongMetadata(ctxFor(timer, ready(provider)), {
+      q: uniqueQuery('timed'),
+    });
+    expect(result.candidates[0]).toMatchObject({ title: 'Timed Song', durationSeconds: 225 });
+    expect(result.candidates[1]).not.toHaveProperty('durationSeconds');
+    expect(result).not.toHaveProperty('reason');
   });
 
   it('reports a switched-off or unconfigured provider without calling anything', async () => {

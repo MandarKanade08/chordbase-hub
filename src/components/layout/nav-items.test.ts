@@ -41,12 +41,13 @@ describe('account links (spec 03)', () => {
 });
 
 describe('admin links', () => {
-  it('shows Settings to admins only', () => {
+  it('shows Activity and Settings to admins only', () => {
     expect(accountLinks(true).map((l) => l.label)).toEqual([
       'Playlists',
       'Members',
       'Profile',
       'Help',
+      'Activity',
       'Settings',
     ]);
     expect(accountLinks(false)).toEqual(ACCOUNT_LINKS);

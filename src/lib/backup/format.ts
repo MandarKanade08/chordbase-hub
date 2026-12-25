@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DURATION_MAX_SECONDS } from '../music/duration';
 import { isValidKey } from '../music/key';
 import { SHEET_MAX_LENGTH } from '../music/sheet';
 
@@ -10,8 +11,9 @@ import { SHEET_MAX_LENGTH } from '../music/sheet';
 // Version 2 (ADR-0020, ADR-0021): members gained `loginId`, an optional `email` and their profile;
 // songs lost `status` and gained `lyricsUrl`. Version 3 (ADR-0022): chord sheets (`songSheets`).
 // Version 4 (ADR-0024): members' personal playlists (`playlists`, `playlistItems`).
-// Version 1, 2 and 3 files are still accepted by restore.
-export const EXPORT_VERSION = 4;
+// Version 5 (BR-03.13): songs gained `durationSeconds`.
+// Version 1 to 4 files are still accepted by restore.
+export const EXPORT_VERSION = 5;
 
 const isoDate = z.string().datetime({ offset: true });
 const nullableText = z.string().nullable();
@@ -70,6 +72,8 @@ export const exportSchema = z.object({
       genre: nullableText,
       tags: z.array(z.string()),
       preferredKey: nullableKey,
+      /** Length in whole seconds; `null` = not known. */
+      durationSeconds: z.number().int().min(1).max(DURATION_MAX_SECONDS).nullable(),
       notes: nullableText,
       externalSource: nullableText,
       externalId: nullableText,

@@ -23,6 +23,28 @@ interface EventFormValues {
   description?: string | null;
 }
 
+/** One choice of "Start the setlist from": `value` is `event:<id>` or `playlist:<id>`. */
+export interface CopyChoice {
+  value: string;
+  label: string;
+}
+
+/**
+ * The create form's last field (BR-06.6): begin with the songs of an earlier event or of one of
+ * the member's own playlists. Not part of the edit form: it only makes sense for a new event.
+ */
+export function copyFromField(choices: CopyChoice[], selected = ''): FieldSpec {
+  return {
+    name: 'copyFrom',
+    label: 'Start the setlist from',
+    type: 'select',
+    required: false,
+    defaultValue: choices.some((choice) => choice.value === selected) ? selected : '',
+    options: [{ value: '', label: 'Nothing: an empty setlist' }, ...choices],
+    hint: 'Copies the songs in their order, with their keys. From an event the note on each song comes along; the notes in your playlist stay private. Votes and what was played are not copied; archived songs are left out.',
+  };
+}
+
 /** Fields shared by "Create an event" and "Edit event". */
 export function eventFields(timeZone: string, event?: EventFormValues): FieldSpec[] {
   return [

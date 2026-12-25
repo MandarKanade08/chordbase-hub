@@ -5,6 +5,8 @@ import { listOperations } from '@/lib/operations';
 import { DomainError } from '@/lib/result';
 import { PASSWORD, createWorld, type World } from './members';
 import { rowsOf } from './pglite';
+import { listActivity } from '@/features/activity/service';
+import { listActivityInputSchema } from '@/features/activity/validation';
 import { getHome } from '@/features/home';
 import { exportCsv, exportJson } from '@/lib/backup/export';
 import * as events from '@/features/events/service';
@@ -87,6 +89,7 @@ const calls: Record<string, (ctx: ServiceCtx, other: Actor, songId: string) => P
   'band.updateSettings': (ctx) =>
     members.updateBandSettings(ctx, { name: 'Matrix Band', timeZone: 'UTC', memberLimit: 20 }),
   'home.get': (ctx) => getHome(ctx),
+  'activity.list': (ctx) => listActivity(ctx, listActivityInputSchema.parse({})),
   'export.json': (ctx) => exportJson(ctx),
   'export.csv': (ctx) => exportCsv(ctx, 'songs'),
 };

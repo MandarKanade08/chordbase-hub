@@ -1,8 +1,9 @@
 // Transposing a chord sheet (FR-18, BR-18.10): every chord on a chord line moves by a number of
 // semitones. Pure functions on the parsed lines; the stored sheet is never changed.
 //
-// Only lines the parser calls chord lines are touched. Words, headings and labels stay as typed,
-// so a chord written inside a line of words is not moved.
+// Only chords the parser recognised are touched: lines of chords, and chords attached to words
+// (ChordPro, `[Am]Hello`). Words, headings and labels stay as typed, so a chord name that merely
+// appears in a line of words is not moved.
 
 import { isValidKey } from './key';
 import { isChordToken, type SheetLine } from './sheet';
@@ -119,9 +120,22 @@ export function transposeSheet(
 ): SheetLine[] {
   if (mod12(semitones) === 0) return lines;
   const spelling = key && isValidKey(key) ? spellingForKey(transposeKey(key, semitones)) : null;
-  return lines.map((line) =>
-    line.kind === 'chords'
-      ? { kind: 'chords', text: transposeChordLine(line.text, semitones, spelling) }
-      : line,
-  );
+  return lines.map((line): SheetLine => {
+    if (line.kind === 'chords') {
+      return { kind: 'chords', text: transposeChordLine(line.text, semitones, spelling) };
+    }
+    if (line.kind === 'lyrics') {
+      return {
+        kind: 'lyrics',
+        words: line.words.map((word) =>
+          word.map((part) => ({
+            // The same reader as for a line of chords, so "(Am)" and two chords on one spot move too.
+            chord: part.chord ? transposeChordLine(part.chord, semitones, spelling) : '',
+            text: part.text,
+          })),
+        ),
+      };
+    }
+    return line;
+  });
 }

@@ -1,15 +1,46 @@
-import type { SheetLine } from '@/lib/music/sheet';
+import type { ChordWord, SheetLine } from '@/lib/music/sheet';
+import { isFixedLayout } from '@/lib/music/sheet';
 import { formatKey } from '@/lib/music/key';
+import { cn } from '@/lib/utils';
+
+/**
+ * Words with their chords attached (ChordPro lines always; chords typed above words once the view
+ * wraps, BR-18.11). Every word is one unbreakable piece, so a line breaks between words and each
+ * chord stays over the place it is played. A chord's row is there even when the part has none,
+ * which keeps all the words of a line on one baseline.
+ */
+function LyricsLine({ words, wrap }: { words: ChordWord[]; wrap: boolean }) {
+  return (
+    <p className={cn('font-mono', !wrap && 'whitespace-nowrap')}>
+      {words.map((word, w) => (
+        <span key={w} className="inline-block align-bottom whitespace-pre">
+          {word.map((part, p) => (
+            <span key={p} className="inline-flex flex-col align-bottom">
+              {/* One character of room after a chord, so two chords never touch. */}
+              <span className={cn('font-semibold', part.chord && 'pr-[1ch]')}>
+                {part.chord || '\u00a0'}
+              </span>
+              <span className="text-foreground/85">{part.text || '\u00a0'}</span>
+            </span>
+          ))}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /**
  * A chord sheet on screen (FR-18). Sizes are in `em`, so the surrounding font size scales the
- * whole sheet. Chords and words are fixed-width and never wrap: chords typed above words must
- * stay above them, so a long line scrolls sideways instead. Text is rendered as text, never as
- * markup.
+ * whole sheet. Text is rendered as text, never as markup.
+ *
+ * As typed (`wrap` off): chords and words are fixed-width and never wrap, so chords typed above
+ * words stay above them and a long line scrolls sideways. With `wrap` on (the caller passes lines
+ * through `pairLines` first) lines break at the edge of the screen; lines whose layout is the
+ * point, such as tablature, still scroll sideways on their own.
  */
-export function SheetLines({ lines }: { lines: SheetLine[] }) {
+export function SheetLines({ lines, wrap = false }: { lines: SheetLine[]; wrap?: boolean }) {
   return (
-    <div className="overflow-x-auto pb-1 leading-[1.45]">
+    <div className={cn('pb-1 leading-[1.45]', !wrap && 'overflow-x-auto')}>
       {lines.map((line, index) => {
         switch (line.kind) {
           case 'heading':
@@ -32,13 +63,31 @@ export function SheetLines({ lines }: { lines: SheetLine[] }) {
             );
           case 'chords':
             return (
-              <pre key={index} className="font-mono font-semibold whitespace-pre">
+              <pre
+                key={index}
+                className={cn(
+                  'font-mono font-semibold',
+                  wrap ? 'whitespace-pre-wrap' : 'whitespace-pre',
+                )}
+              >
                 {line.text}
               </pre>
             );
+          case 'lyrics':
+            return <LyricsLine key={index} words={line.words} wrap={wrap} />;
           case 'text':
             return (
-              <pre key={index} className="font-mono whitespace-pre text-foreground/85">
+              <pre
+                key={index}
+                className={cn(
+                  'font-mono text-foreground/85',
+                  !wrap
+                    ? 'whitespace-pre'
+                    : isFixedLayout(line.text)
+                      ? 'overflow-x-auto whitespace-pre'
+                      : 'break-words whitespace-pre-wrap',
+                )}
+              >
                 {line.text}
               </pre>
             );
