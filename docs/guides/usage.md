@@ -63,7 +63,9 @@ There are three main places:
 
 **On a computer** everything is in the bar on the left, and **+ New** is at the top right.
 
-## Songbook
+1. Open **Songbook**.
+2. Type part of the title or the artist in the search box.
+3. On the song's row, press **Chords**. The chords open in a new tab.
 
 The Songbook is the band's one list of songs. Everyone can add to it and tidy it up.
 

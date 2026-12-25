@@ -47,3 +47,5 @@ Thumbs.db
 
 # throwaway UI sandbox copy
 .sandbox-ui/
+.vercel
+.env*
