@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attachChords,
   chordProDetails,
+  chordsInSheet,
   isChordLine,
   isChordToken,
   isFixedLayout,
@@ -535,5 +536,43 @@ describe('tidying a sheet does not slow down on hostile input (NFR-08)', () => {
     expect(normalizeSheet(' \n \n')).toBe('');
     expect(isChordLine('((Am)) (G)')).toBe(true);
     expect(isChordLine('()')).toBe(false);
+  });
+});
+
+describe('longer chord spellings on a line (BR-18.15)', () => {
+  it.each(['Ebmaj7   F6/9   G', 'Am  C7(b9)  F', 'B♭  E♭', 'Dm7  G7(#9,b13), Cø', '(C7(b9)) G*'])(
+    '%j is a line of chords',
+    (line) => {
+      expect(isChordLine(line)).toBe(true);
+    },
+  );
+
+  it('still leaves words with brackets, stars and commas alone', () => {
+    for (const line of ['A (hold)', 'Am (x', '** A Day **', 'G, then C7(b9)', 'C(2)', '[Am] G']) {
+      expect(isChordLine(line)).toBe(false);
+    }
+  });
+
+  it('reads them inside words too', () => {
+    expect(parseSheet('[C7(b9)]Hello [B♭]world')).toEqual([
+      {
+        kind: 'lyrics',
+        words: [[{ chord: 'C7(b9)', text: 'Hello ' }], [{ chord: 'B♭', text: 'world' }]],
+      },
+    ]);
+  });
+});
+
+describe('chordsInSheet (BR-18.14)', () => {
+  it('lists every chord once, in the order played, from chord lines and from words', () => {
+    const lines = parseSheet(
+      ['[Verse]', '| Am | G* | x2', 'Am I in here', '(F6/9)  G', '[C]la [Am]la [B♭]la'].join('\n'),
+    );
+    expect(chordsInSheet(lines)).toEqual(['Am', 'G', 'F6/9', 'C', 'Bb']);
+    expect(chordsInSheet(pairLines(lines))).toEqual(['Am', 'G', 'F6/9', 'C', 'Bb']);
+  });
+
+  it('is empty for a sheet of words', () => {
+    expect(chordsInSheet(parseSheet('only words\n\n# A heading'))).toEqual([]);
   });
 });

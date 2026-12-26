@@ -165,15 +165,28 @@ Open **Sheet** on the song's row, or **Chord sheet** on the song's page. The scr
 | **Transpose −** and **+** | Moves all chords down or up, for a singer who needs another key |
 | **As written** | Puts the chords back as they were typed |
 | **Wrap lines** | Breaks long lines at the edge of the screen. Every chord stays over its word |
+| **Shapes** | Shows how to play each chord of the sheet |
 | **Fit to 3:45** | The page scrolls at the pace of the song and reaches the end when the song does. Shown when the song has a length |
 | **×** at the top left | Close |
 
 Good to know:
 
 - The screen stays on while the page scrolls, on most phones.
-- Your speed, your key, your text size and whether lines wrap are remembered on your phone. They do not change anything for your bandmates.
+- Your speed, your key, your text size, your instrument and whether lines wrap are remembered on your phone. They do not change anything for your bandmates.
 - On a phone, lines are wrapped to begin with. Switch **Wrap lines** off to see the sheet exactly as it was typed.
 - A line that must keep its shape, such as a guitar tab, is never wrapped. Slide it sideways, make the text smaller or turn the phone.
+
+### See how a chord is played
+
+Tap any chord in the sheet. Its shape opens at the bottom of the screen, with the notes in it. Tap the chord again to close it.
+
+- Choose **Guitar** or **Keys**. Your phone remembers it.
+- On a guitar, **1 of 3** shows other places on the neck to play the same chord.
+- Press **Shapes** to see all chords of the sheet at once. On a laptop they stand beside the sheet from the start.
+- Transpose the sheet and the shapes change with it. There is nothing to type in.
+- With a capo, the sheet names the shapes the guitarist holds. Choose **Keys** and the whole sheet changes to the chords as they sound, so a keyboard fits in.
+- In a guitar picture the thick strings are on the left. **o** is an open string, **×** one you do not play, and a number at the side tells you the fret.
+- *No shape known* means the app has no shape for that chord. It happens with rare chords and with names it does not understand.
 
 ## Events and setlists
 

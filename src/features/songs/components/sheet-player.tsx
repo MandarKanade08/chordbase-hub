@@ -1,13 +1,22 @@
 'use client';
 
 import { ArrowUp, Check, Minus, Pause, Play, Plus, Timer } from 'lucide-react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { SCROLL_SPEEDS, fitSpeed, scrollStep, startScroll } from '@/lib/music/autoscroll';
+import { isSameChord } from '@/lib/music/chord-name';
 import { formatDuration } from '@/lib/music/duration';
-import { pairLines, type SheetLine } from '@/lib/music/sheet';
-import { TRANSPOSE_MAX, transposeKey, transposeSheet } from '@/lib/music/transpose';
+import { chordsInSheet, pairLines, type SheetLine } from '@/lib/music/sheet';
+import { TRANSPOSE_MAX, transposeChord, transposeKey, transposeSheet } from '@/lib/music/transpose';
 import { cn } from '@/lib/utils';
+import { ChordCard, ChordList, InstrumentSwitch, type Instrument } from './chord-shapes';
 import { PlayHeader, type PlaySetlist } from './play-header';
 import { SheetDetails, SheetLines, type SheetDetailValues } from './sheet-lines';
 
@@ -70,17 +79,22 @@ function useStoredIndex(key: string, fallback: number, max: number) {
 // screen cannot be scrolled sideways with both hands on an instrument.
 const NARROW_SCREEN = '(max-width: 639px)';
 
-function subscribeNarrow(listener: () => void): () => void {
-  const query = window.matchMedia(NARROW_SCREEN);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
+// From this width there is room for the shapes beside the sheet (BR-18.14).
+const WIDE_SCREEN = '(min-width: 1024px)';
 
 /** False on the server and for the first client render, so both render the same. */
-function useNarrowScreen(): boolean {
+function useScreen(query: string): boolean {
+  const subscribeScreen = useCallback(
+    (listener: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener('change', listener);
+      return () => media.removeEventListener('change', listener);
+    },
+    [query],
+  );
   return useSyncExternalStore(
-    subscribeNarrow,
-    () => window.matchMedia(NARROW_SCREEN).matches,
+    subscribeScreen,
+    () => window.matchMedia(query).matches,
     () => false,
   );
 }
@@ -135,23 +149,84 @@ export function SheetPlayer({
   const shift = shiftIndex - TRANSPOSE_MAX;
   // Wrapped lines (BR-18.11), one choice for every sheet on this device: on by default on a
   // phone, off on a wide screen, and whatever the member chose once they have chosen.
-  const narrow = useNarrowScreen();
+  const narrow = useScreen(NARROW_SCREEN);
   const [wrapIndex, changeWrap] = useStoredIndex('chordbase.sheet.wrap', narrow ? 1 : 0, 1);
   const wrap = wrapIndex === 1;
   // The pace (BR-18.12), per song like the speed: 0 = the chosen speed, 1 = fit to the song.
   const [paceIndex, changePace] = useStoredIndex(`chordbase.sheet.pace.${songId}`, 0, 1);
   const fit = durationSeconds !== null && paceIndex === 1;
 
+  // Chord shapes (BR-18.14), one choice for every sheet on this device: beside the sheet on a wide
+  // screen, where they are on until switched off; a row above it on a smaller one.
+  const wide = useScreen(WIDE_SCREEN);
+  const [shapesIndex, changeShapes] = useStoredIndex('chordbase.sheet.shapes', wide ? 1 : 0, 1);
+  const [instrumentIndex, changeInstrument] = useStoredIndex('chordbase.sheet.instrument', 0, 1);
+  const instrument: Instrument = instrumentIndex === 1 ? 'keys' : 'guitar';
+  const setInstrument = (name: Instrument) => changeInstrument(name === 'keys' ? 1 : -1);
+  // A capo raises what the guitar plays; a keyboard has none and needs the chords as they sound
+  // (BR-18.16). The sheet then moves by the capo as well.
+  const hasChords = useMemo(() => chordsInSheet(lines).length > 0, [lines]);
+  const capoShift = hasChords && instrument === 'keys' ? (details.capo ?? 0) : 0;
+  const moved = shift + capoShift;
+
   const transposed = useMemo(
-    () => transposeSheet(lines, shift, details.key),
-    [lines, shift, details.key],
+    () => transposeSheet(lines, moved, details.key),
+    [lines, moved, details.key],
   );
   // Wrapping pairs each line of chords with the words under it, after transposing: the chords
   // are attached where they stand once they have moved.
   const shownLines = useMemo(() => (wrap ? pairLines(transposed) : transposed), [transposed, wrap]);
   const shownDetails =
-    shift === 0 || !details.key ? details : { ...details, key: transposeKey(details.key, shift) };
-  const hasChords = lines.some((line) => line.kind === 'chords' || line.kind === 'lyrics');
+    moved === 0 || !details.key ? details : { ...details, key: transposeKey(details.key, moved) };
+  const chords = useMemo(() => chordsInSheet(transposed), [transposed]);
+  const shapes = hasChords && shapesIndex === 1;
+  const panel = shapes && wide;
+
+  // The chord whose shape is open. It is kept with the shift it was tapped at, so that it stays the
+  // same chord of the song when the sheet moves under it.
+  const [tapped, setTapped] = useState<{ chord: string; at: number } | null>(null);
+  const current =
+    tapped && tapped.at !== moved
+      ? transposeChord(tapped.chord, moved - tapped.at, null)
+      : (tapped?.chord ?? null);
+  // By its exact name first: a sheet may hold both `A#` and `Bb`. The other spelling is for a sheet
+  // that moved and is now spelled for its new key.
+  const selected =
+    current === null
+      ? null
+      : (chords.find((chord) => chord === current) ??
+        chords.find((chord) => isSameChord(chord, current)) ??
+        null);
+  // Tapping the open chord closes it.
+  const select = (chord: string) => setTapped(chord === selected ? null : { chord, at: moved });
+  const onSheetClick = (event: ReactMouseEvent) => {
+    const chord = (event.target as HTMLElement).closest<HTMLElement>('[data-chord]')?.dataset.chord;
+    if (chord) select(chord);
+  };
+  // Which of a chord's guitar shapes is shown, for as long as the page is open.
+  const [choices, setChoices] = useState<Record<string, number>>({});
+  const card = selected !== null && (
+    <ChordCard
+      chord={selected}
+      instrument={instrument}
+      choice={choices[selected] ?? 0}
+      onAnotherShape={() =>
+        setChoices((prev) => ({ ...prev, [selected]: (prev[selected] ?? 0) + 1 }))
+      }
+      onClose={() => setTapped(null)}
+      onInstrument={shapes ? undefined : setInstrument}
+    />
+  );
+  const list = (layout: 'grid' | 'row') => (
+    <ChordList
+      chords={chords}
+      instrument={instrument}
+      selected={selected}
+      choices={choices}
+      onSelect={select}
+      layout={layout}
+    />
+  );
 
   // The scroll itself: every frame the page is put where it should be by now (see autoscroll.ts).
   useEffect(() => {
@@ -219,6 +294,17 @@ export function SheetPlayer({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Escape closes the open chord.
+  const open = selected !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTapped(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const iconButton = buttonVariants({ variant: 'outline', size: 'icon' });
   // A switch that is on is filled in the quiet colour and carries a tick: a state, not an action.
   const toggle = (on: boolean) =>
@@ -228,87 +314,155 @@ export function SheetPlayer({
     <div className="min-h-dvh">
       <PlayHeader songId={songId} title={title} artist={artist} setlist={setlist} canEdit />
 
-      {/* Room below the last line, so the end of the sheet can travel up the screen. */}
-      <main
-        id="main"
-        className="mx-auto max-w-3xl space-y-5 px-4 pt-5 pb-[55vh]"
-        style={{ fontSize: `${TEXT_SIZES[size] ?? TEXT_SIZES[DEFAULT_SIZE]}px` }}
+      <div
+        className={cn(
+          panel && 'mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_18rem] items-start',
+        )}
       >
-        <SheetDetails details={shownDetails} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm">
-          {hasChords && (
-            <div role="group" aria-label="Transpose" className="flex items-center gap-1">
-              <span className="eyebrow mr-1">Transpose</span>
+        {/* Room below the last line, so the end of the sheet can travel up the screen. */}
+        <main
+          id="main"
+          className="mx-auto w-full max-w-3xl min-w-0 space-y-5 px-4 pt-5 pb-[55vh]"
+          style={{ fontSize: `${TEXT_SIZES[size] ?? TEXT_SIZES[DEFAULT_SIZE]}px` }}
+        >
+          <SheetDetails details={shownDetails} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm">
+            {hasChords && (
+              <div role="group" aria-label="Transpose" className="flex items-center gap-1">
+                <span className="eyebrow mr-1">Transpose</span>
+                <button
+                  type="button"
+                  className={iconButton}
+                  onClick={() => changeShift(-1)}
+                  disabled={shift === -TRANSPOSE_MAX}
+                  aria-label="Down a semitone"
+                >
+                  <Minus aria-hidden className="size-4" />
+                </button>
+                <span className="w-8 text-center tabular-nums" aria-live="polite">
+                  <span className="sr-only">Transposed by </span>
+                  {shift > 0 ? `+${shift}` : shift}
+                </span>
+                <button
+                  type="button"
+                  className={iconButton}
+                  onClick={() => changeShift(1)}
+                  disabled={shift === TRANSPOSE_MAX}
+                  aria-label="Up a semitone"
+                >
+                  <Plus aria-hidden className="size-4" />
+                </button>
+                {shift !== 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => changeShift(-shift)}
+                  >
+                    As written
+                  </Button>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className={iconButton}
-                onClick={() => changeShift(-1)}
-                disabled={shift === -TRANSPOSE_MAX}
-                aria-label="Down a semitone"
+                className={toggle(wrap)}
+                aria-pressed={wrap}
+                onClick={() => changeWrap(wrap ? -1 : 1)}
+                title="Break lines at the edge of the screen; every chord stays over its place"
               >
-                <Minus aria-hidden className="size-4" />
+                {wrap && <Check aria-hidden className="size-4" />}
+                Wrap lines
               </button>
-              <span className="w-8 text-center tabular-nums" aria-live="polite">
-                <span className="sr-only">Transposed by </span>
-                {shift > 0 ? `+${shift}` : shift}
-              </span>
-              <button
-                type="button"
-                className={iconButton}
-                onClick={() => changeShift(1)}
-                disabled={shift === TRANSPOSE_MAX}
-                aria-label="Up a semitone"
-              >
-                <Plus aria-hidden className="size-4" />
-              </button>
-              {shift !== 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => changeShift(-shift)}>
-                  As written
+              {hasChords && (
+                <button
+                  type="button"
+                  className={toggle(shapes)}
+                  aria-pressed={shapes}
+                  onClick={() => changeShapes(shapes ? -1 : 1)}
+                  title="Show how to play the chords of this sheet"
+                >
+                  {shapes && <Check aria-hidden className="size-4" />}
+                  Shapes
+                </button>
+              )}
+              {durationSeconds !== null && (
+                <button
+                  type="button"
+                  className={toggle(fit)}
+                  aria-pressed={fit}
+                  onClick={() => changePace(fit ? -1 : 1)}
+                  title="Scroll at the pace that reaches the end of the sheet when the song ends"
+                >
+                  {fit && <Check aria-hidden className="size-4" />}
+                  <span className="sr-only">Scroll to </span>
+                  <span aria-hidden>Fit to </span>
+                  <span className="sr-only">fit the song, </span>
+                  {formatDuration(durationSeconds)}
+                </button>
+              )}
+            </div>
+          </div>
+          {capoShift > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 font-sans text-sm text-muted-foreground">
+              <p>For keys: chords as they sound with the capo on fret {capoShift}.</p>
+              {!shapes && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setInstrument('guitar')}
+                >
+                  Guitar chords
                 </Button>
               )}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className={toggle(wrap)}
-              aria-pressed={wrap}
-              onClick={() => changeWrap(wrap ? -1 : 1)}
-              title="Break lines at the edge of the screen; every chord stays over its place"
+          {shapes && !panel && (
+            <section
+              aria-label="Chord shapes"
+              className="space-y-2 border-b border-border pb-3 font-sans"
             >
-              {wrap && <Check aria-hidden className="size-4" />}
-              Wrap lines
-            </button>
-            {durationSeconds !== null && (
-              <button
-                type="button"
-                className={toggle(fit)}
-                aria-pressed={fit}
-                onClick={() => changePace(fit ? -1 : 1)}
-                title="Scroll at the pace that reaches the end of the sheet when the song ends"
-              >
-                {fit && <Check aria-hidden className="size-4" />}
-                <span className="sr-only">Scroll to </span>
-                <span aria-hidden>Fit to </span>
-                <span className="sr-only">fit the song, </span>
-                {formatDuration(durationSeconds)}
-              </button>
-            )}
+              <InstrumentSwitch instrument={instrument} onChange={setInstrument} />
+              {list('row')}
+            </section>
+          )}
+          {/* One listener for all chords; the list of shapes is the way in without a pointer. */}
+          <div onClick={onSheetClick}>
+            <SheetLines lines={shownLines} wrap={wrap} tap={{ selected }} />
           </div>
-        </div>
-        <SheetLines lines={shownLines} wrap={wrap} />
-        <p className="pt-6 font-sans text-xs text-muted-foreground">
-          Last changed by {lastChanged}
-        </p>
-      </main>
+          <p className="pt-6 font-sans text-xs text-muted-foreground">
+            Last changed by {lastChanged}
+          </p>
+        </main>
+        {panel && (
+          // Between the top bar and the controls at the bottom; only the list in it scrolls.
+          <aside
+            aria-label="Chord shapes"
+            className="sticky top-13 flex h-[calc(100dvh-7.5rem)] flex-col border-l border-border px-4 pt-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <h2 className="text-sm font-semibold">Chords</h2>
+              <InstrumentSwitch instrument={instrument} onChange={setInstrument} />
+            </div>
+            {list('grid')}
+            {card && <div className="border-t border-border py-3">{card}</div>}
+          </aside>
+        )}
+      </div>
 
-      <div
-        role="toolbar"
-        aria-label="Sheet controls"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
-      >
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        {/* Over the sheet, not in it: opening a chord must not move the page while it scrolls. */}
+        {card && !panel && (
+          <div className="mx-auto max-w-3xl border-b border-border px-4 py-2">{card}</div>
+        )}
         {/* Sized so that all seven controls fit a 360 px wide phone at full tap-target size. */}
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-1 px-2 py-2 sm:gap-2 sm:px-3">
+        <div
+          role="toolbar"
+          aria-label="Sheet controls"
+          className="mx-auto flex max-w-3xl items-center justify-between gap-1 px-2 py-2 sm:gap-2 sm:px-3"
+        >
           <Button
             type="button"
             onClick={() => setPlaying((value) => !value)}

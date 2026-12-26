@@ -151,3 +151,45 @@ describe('transposeSheet: chords attached to words (BR-18.13)', () => {
     expect(transposeSheet(lyrics, 0, 'C')).toBe(lyrics);
   });
 });
+
+describe('transposing the longer chord spellings (BR-18.15)', () => {
+  it.each([
+    ['C6/9', 'D6/9'],
+    ['C7(b9)', 'D7(b9)'],
+    ['Cm(maj7)/G', 'Dm(maj7)/A'],
+    ['C7(#9,b13)', 'D7(#9,b13)'],
+    ['Cø', 'Dø'],
+    ['G/B*', 'A/C#*'],
+    ['Am*', 'Bm*'],
+  ])('%s two up is %s', (from, to) => {
+    expect(transposeChord(from, 2, 'sharp')).toBe(to);
+    expect(transposeChordLine(from, 2, 'sharp')).toBe(to);
+  });
+
+  it('keeps ♯ and ♭ where the sheet writes them', () => {
+    expect(transposeChord('B♭', -2, 'flat')).toBe('A♭');
+    expect(transposeChord('F♯m7/C♯', 2, null)).toBe('G♯m7/D♯');
+    expect(transposeChord('B♭m7♭5', 1, 'flat')).toBe('Bm7♭5');
+  });
+
+  it('writes the whole sheet with ♯ and ♭ when one of its chords does', () => {
+    const moved = transposeSheet(parseSheet('F  B♭  C\n[F]la'), 3, null);
+    expect(moved[0]).toEqual({ kind: 'chords', text: 'A♭ D♭  E♭' });
+    expect(moved[1]).toMatchObject({ words: [[{ chord: 'A♭' }]] });
+  });
+
+  it('leaves a guitar tab without bar lines alone', () => {
+    const tab = parseSheet('E--0--2--3--\nB--1--3--0--');
+    expect(tab.map((line) => line.kind)).toEqual(['text', 'text']);
+    expect(transposeSheet(tab, 2, 'G')).toEqual(tab);
+  });
+
+  it('moves the line that used to stay behind', () => {
+    const [line] = transposeSheet(parseSheet('Ebmaj7   F6/9   G'), 2, 'G');
+    expect(line).toEqual({ kind: 'chords', text: 'Fmaj7    G6/9   A' });
+  });
+
+  it('moves chords parted by a no-break space, as web pages have them', () => {
+    expect(transposeChordLine('Am\u00a0G', 2, 'sharp')).toBe('Bm\u00a0A');
+  });
+});

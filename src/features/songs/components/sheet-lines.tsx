@@ -1,7 +1,43 @@
 import type { ChordWord, SheetLine } from '@/lib/music/sheet';
+import { plainChord, splitChordLine } from '@/lib/music/chord-name';
 import { isFixedLayout } from '@/lib/music/sheet';
 import { formatKey } from '@/lib/music/key';
 import { cn } from '@/lib/utils';
+
+/** Set where a chord can be tapped for its shape (the play view); without it chords are plain text. */
+interface ChordTap {
+  /** The chord whose shape is open, by its plain name. */
+  selected: string | null;
+}
+
+/**
+ * Chords as typed. Where they can be tapped each one carries its name in `data-chord`, and the
+ * sheet listens once for all of them. They are not buttons on purpose: a sheet has a hundred, each
+ * would be a stop for the Tab key, and a focused one would take the Space key from the scroll. The
+ * list of chords has a button for each.
+ */
+function ChordText({ text, tap }: { text: string; tap?: ChordTap }) {
+  if (!tap) return text;
+  return splitChordLine(text).map((piece, index) => {
+    if (piece.kind !== 'chord') return piece.text;
+    const name = plainChord(piece.text);
+    return (
+      <span
+        key={index}
+        data-chord={name}
+        className={cn(
+          // The invisible edge makes a one-letter chord easier to hit.
+          "relative cursor-pointer rounded-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']",
+          tap.selected === name
+            ? 'bg-foreground text-background'
+            : 'hover:underline hover:underline-offset-4',
+        )}
+      >
+        {piece.text}
+      </span>
+    );
+  });
+}
 
 /**
  * Words with their chords attached (ChordPro lines always; chords typed above words once the view
@@ -9,7 +45,7 @@ import { cn } from '@/lib/utils';
  * chord stays over the place it is played. A chord's row is there even when the part has none,
  * which keeps all the words of a line on one baseline.
  */
-function LyricsLine({ words, wrap }: { words: ChordWord[]; wrap: boolean }) {
+function LyricsLine({ words, wrap, tap }: { words: ChordWord[]; wrap: boolean; tap?: ChordTap }) {
   return (
     <p className={cn('font-mono', !wrap && 'whitespace-nowrap')}>
       {words.map((word, w) => (
@@ -18,7 +54,7 @@ function LyricsLine({ words, wrap }: { words: ChordWord[]; wrap: boolean }) {
             <span key={p} className="inline-flex flex-col align-bottom">
               {/* One character of room after a chord, so two chords never touch. */}
               <span className={cn('font-semibold', part.chord && 'pr-[1ch]')}>
-                {part.chord || '\u00a0'}
+                {part.chord ? <ChordText text={part.chord} tap={tap} /> : '\u00a0'}
               </span>
               <span className="text-foreground/85">{part.text || '\u00a0'}</span>
             </span>
@@ -38,9 +74,17 @@ function LyricsLine({ words, wrap }: { words: ChordWord[]; wrap: boolean }) {
  * through `pairLines` first) lines break at the edge of the screen; lines whose layout is the
  * point, such as tablature, still scroll sideways on their own.
  */
-export function SheetLines({ lines, wrap = false }: { lines: SheetLine[]; wrap?: boolean }) {
+export function SheetLines({
+  lines,
+  wrap = false,
+  tap,
+}: {
+  lines: SheetLine[];
+  wrap?: boolean;
+  tap?: ChordTap;
+}) {
   return (
-    <div className={cn('pb-1 leading-[1.45]', !wrap && 'overflow-x-auto')}>
+    <div className={cn('pb-1 leading-[1.45]', !wrap && 'overflow-x-auto overflow-y-hidden')}>
       {lines.map((line, index) => {
         switch (line.kind) {
           case 'heading':
@@ -70,11 +114,11 @@ export function SheetLines({ lines, wrap = false }: { lines: SheetLine[]; wrap?:
                   wrap ? 'whitespace-pre-wrap' : 'whitespace-pre',
                 )}
               >
-                {line.text}
+                <ChordText text={line.text} tap={tap} />
               </pre>
             );
           case 'lyrics':
-            return <LyricsLine key={index} words={line.words} wrap={wrap} />;
+            return <LyricsLine key={index} words={line.words} wrap={wrap} tap={tap} />;
           case 'text':
             return (
               <pre
