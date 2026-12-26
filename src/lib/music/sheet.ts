@@ -9,6 +9,10 @@
 //   {comment: softly}     the handful of ChordPro directives that mean something on screen
 //   anything else         words, shown as typed (spaces are kept, so chords above words line up)
 
+import { isChordToken, plainChord, splitChordLine } from './chord-name';
+
+export { isChordToken };
+
 export const SHEET_MAX_LENGTH = 20_000;
 
 /** A stretch of words with the chord played where it starts. Either may be empty, never both. */
@@ -57,46 +61,40 @@ export function normalizeSheet(body: string): string {
   return kept.join('\n');
 }
 
-// A chord as people write it: C, F#m, Bb, Am7, Cmaj7, Dsus4, G/B, C#m7b5, E7#9, A5, Bdim, F+.
-const CHORD = new RegExp(
-  '^[A-G](?:#|b)?' + // root
-    '(?:maj|min|dim|aug|sus|add|m|M|\\+|°)?' + // quality
-    '\\d{0,2}' + // 7, 9, 11, 13, 5, 6
-    '(?:(?:maj|min|dim|aug|sus|add|no|b|#|\\+|-)\\d{0,2})*' + // sus4, add9, b5, #9 …
-    '(?:/[A-G](?:#|b)?)?$', // slash bass
-);
-
 // Things that sit between chords on a chord line without being chords.
 const FILLER = /^(?:\|{1,2}:?|:?\|{1,2}|[-–—%/.]+|x\d+|\d+x|N\.?C\.?|->|→)$/i;
-
-/** `Am`, `F#m7`, `G/B`… but not a word. */
-export function isChordToken(token: string): boolean {
-  return CHORD.test(token);
-}
-
-/** `(Am)` -> `Am`. A loop, for the same reason as in `normalizeSheet`. */
-function stripParentheses(token: string): string {
-  let start = 0;
-  while (token[start] === '(') start += 1;
-  let end = token.length;
-  while (end > start && token[end - 1] === ')') end -= 1;
-  return token.slice(start, end);
-}
+// Brackets and commas around chords: "(Am) (G)", "Am, G".
+const BRACKETS = /^[(),]+$/;
 
 /** A line that holds at least one chord and nothing that is not a chord or a bar/repeat mark. */
 export function isChordLine(line: string): boolean {
-  const tokens = line
-    .trim()
-    .split(/[\s,]+/)
-    .map(stripParentheses)
-    .filter(Boolean);
-  if (tokens.length === 0) return false;
   let chords = 0;
-  for (const token of tokens) {
-    if (isChordToken(token)) chords += 1;
-    else if (!FILLER.test(token)) return false;
+  for (const piece of splitChordLine(line)) {
+    if (piece.kind === 'chord') chords += 1;
+    else if (piece.kind === 'mark' && !BRACKETS.test(piece.text) && !FILLER.test(piece.text)) {
+      return false;
+    }
   }
   return chords > 0;
+}
+
+/** The stretches of a sheet that hold its chords, as typed. */
+export function chordsAsTyped(lines: readonly SheetLine[]): string[] {
+  return lines.flatMap((line) => {
+    if (line.kind === 'chords') return [line.text];
+    return line.kind === 'lyrics' ? line.words.flat().map((part) => part.chord) : [];
+  });
+}
+
+/** The chords of a sheet by plain name, each once, in the order they are first played. */
+export function chordsInSheet(lines: readonly SheetLine[]): string[] {
+  const found = new Set<string>();
+  for (const text of chordsAsTyped(lines)) {
+    for (const piece of splitChordLine(text)) {
+      if (piece.kind === 'chord') found.add(plainChord(piece.text));
+    }
+  }
+  return [...found];
 }
 
 const SECTION_WORDS =

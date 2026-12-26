@@ -32,8 +32,9 @@ ADRs use the [MADR](https://adr.github.io/madr/) format (see [`0000-template.md`
 | [0022](0022-in-app-chord-sheets.md) | Chord sheets inside the app: plain text, own renderer, no library *(wrapping and ChordPro added by 0025)* | accepted, amended by 0025 |
 | [0023](0023-three-event-statuses.md) | Three event statuses: Upcoming, Done, Cancelled | accepted |
 | [0024](0024-personal-playlists.md) | Personal playlists: owned by one member, referencing the band's songs | accepted |
-| [0025](0025-wrapped-sheets-and-chordpro.md) | Chord sheets that fit a phone: chords attached to words when shown, ChordPro read by our own parser | accepted |
+| [0025](0025-wrapped-sheets-and-chordpro.md) | Chord sheets that fit a phone: chords attached to words when shown, ChordPro read by our own parser *(more chord spellings and shapes added by 0028)* | accepted, amended by 0028 |
 | [0026](0026-installable-web-app.md) | Installable web app: a manifest and our own icons, no service worker yet | accepted |
 | [0027](0027-activity-page-for-admins.md) | The activity log is shown on a page for admins, not as a feed for everyone | accepted |
+| [0028](0028-chord-shapes.md) | Chord shapes for guitar and keys: worked out from the chord's name, nothing stored, no library | accepted |
 
 New ADR: copy the template, take the next number, add a row above.

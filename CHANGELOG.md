@@ -4,6 +4,28 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (chord shapes; 2026-12-27)
+
+Asked for by the owner. No migration, no new dependency, no call to any other site.
+
+- **Chord shapes for guitar and keys** in the play view (BR-18.14, [ADR-0028](docs/adr/0028-chord-shapes.md)): tap a chord to see how it is played, or switch **Shapes** on to see all chords of the sheet, beside it on a wide screen and in a row above it on a phone. They are worked out from the chord names, so every sheet already stored has them, and they change with *Transpose*. Up to three guitar shapes per chord, the usual one first.
+- **Keys with a capo** (BR-18.16): with *Keys* chosen, a sheet with a capo is shown as it sounds.
+
+### Fixed
+
+- **Chords such as `C6/9`, `C7(b9)`, `Cm(maj7)`, `Cø`, `B♭` or `G*` were not read as chords** (BR-18.15). A line that held one was shown as words and stayed in the old key when the sheet was transposed. It is now shown and moved like every line of chords. Stored sheets are not changed; such lines look different (stronger) from now on.
+- A guitar tab without bar lines (`E--0--2--3--`) was taken for a line of chords, and its string names moved when transposing. It is now left as typed.
+- A chord line pasted from a web page with no-break spaces between the chords is now transposed as well.
+
+### Changed
+
+- On screens from 1024 px the shapes are on until a member switches **Shapes** off.
+
+### Not verified
+
+- The shapes are checked by rule (right notes, right bass, within reach of a hand). A guitarist has not yet gone through the rarer ones.
+- The new reading was compared with the old one on generated lines, not on the band's own sheets.
+
 ### Added (event tools, song length, chord sheets for phones, activity page; 2026-12-25)
 
 Asked for by the owner after a review of the product and of comparable band tools. One migration (`0010`), additive.

@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-25
 decision-makers: project owner
+amended-by: ADR-0028
 ---
 
 # Chord sheets that fit a phone: chords attached to words when shown, ChordPro read by our own parser

@@ -7,7 +7,7 @@ A small shared workspace for a band: **find** songs (including online search via
 ## Highlights (MVP)
 
 - One shared **Songbook** with duplicate detection, search and filters; every song shows how often it was played
-- **Chord sheets** typed or pasted into the app (plain text or ChordPro), medleys included, with a full-screen play view that scrolls by itself, transposes, wraps lines on a phone and can finish with the song
+- **Chord sheets** typed or pasted into the app (plain text or ChordPro), medleys included, with a full-screen play view that scrolls by itself, transposes, shows chord shapes for guitar and keys, wraps lines on a phone and can finish with the song
 - **Chords and lyrics links** on every song, one-tap searches for them, and **quick add** by pasting an Ultimate Guitar link
 - **Online song search** (MusicBrainz) while adding songs: Songbook matches first, then online results, or add manually
 - **Events and setlists** with drag-and-drop (and button) reordering, planned keys, the length of the set, chord/lyrics/YouTube/Spotify links on every row; start from an earlier setlist, copy the setlist as text for the group chat, download the event for a calendar
