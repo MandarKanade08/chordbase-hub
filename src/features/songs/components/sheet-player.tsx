@@ -14,7 +14,7 @@ import { SCROLL_SPEEDS, fitSpeed, scrollStep, startScroll } from '@/lib/music/au
 import { isSameChord } from '@/lib/music/chord-name';
 import { formatDuration } from '@/lib/music/duration';
 import { chordsInSheet, pairLines, type SheetLine } from '@/lib/music/sheet';
-import { TRANSPOSE_MAX, transposeChord, transposeKey, transposeSheet } from '@/lib/music/transpose';
+import { TRANSPOSE_MAX, transposeChord, viewSheet } from '@/lib/music/transpose';
 import { cn } from '@/lib/utils';
 import { ChordCard, ChordList, InstrumentSwitch, type Instrument } from './chord-shapes';
 import { PlayHeader, type PlaySetlist } from './play-header';
@@ -163,21 +163,25 @@ export function SheetPlayer({
   const [instrumentIndex, changeInstrument] = useStoredIndex('chordbase.sheet.instrument', 0, 1);
   const instrument: Instrument = instrumentIndex === 1 ? 'keys' : 'guitar';
   const setInstrument = (name: Instrument) => changeInstrument(name === 'keys' ? 1 : -1);
-  // A capo raises what the guitar plays; a keyboard has none and needs the chords as they sound
-  // (BR-18.16). The sheet then moves by the capo as well.
+  // The capo never changes the sheet by itself. A keyboard that plays along with the guitar needs
+  // the chords as they sound, so with *Keys* a member can ask for them (BR-18.16), per song.
   const hasChords = useMemo(() => chordsInSheet(lines).length > 0, [lines]);
-  const capoShift = hasChords && instrument === 'keys' ? (details.capo ?? 0) : 0;
-  const moved = shift + capoShift;
+  const [soundingIndex, changeSounding] = useStoredIndex(
+    `chordbase.sheet.sounding.${songId}`,
+    0,
+    1,
+  );
+  const canSound = hasChords && instrument === 'keys' && Boolean(details.capo);
+  const sounding = canSound && soundingIndex === 1;
+  const moved = shift + (sounding ? (details.capo ?? 0) : 0);
 
-  const transposed = useMemo(
-    () => transposeSheet(lines, moved, details.key),
-    [lines, moved, details.key],
+  const { lines: transposed, key: shownKey } = useMemo(
+    () => viewSheet(lines, { key: details.key, capo: details.capo }, shift, sounding),
+    [lines, details.key, details.capo, shift, sounding],
   );
   // Wrapping pairs each line of chords with the words under it, after transposing: the chords
   // are attached where they stand once they have moved.
   const shownLines = useMemo(() => (wrap ? pairLines(transposed) : transposed), [transposed, wrap]);
-  const shownDetails =
-    moved === 0 || !details.key ? details : { ...details, key: transposeKey(details.key, moved) };
   const chords = useMemo(() => chordsInSheet(transposed), [transposed]);
   const shapes = hasChords && shapesIndex === 1;
   const panel = shapes && wide;
@@ -187,7 +191,7 @@ export function SheetPlayer({
   const [tapped, setTapped] = useState<{ chord: string; at: number } | null>(null);
   const current =
     tapped && tapped.at !== moved
-      ? transposeChord(tapped.chord, moved - tapped.at, null)
+      ? transposeChord(tapped.chord, moved - tapped.at)
       : (tapped?.chord ?? null);
   // By its exact name first: a sheet may hold both `A#` and `Bb`. The other spelling is for a sheet
   // that moved and is now spelled for its new key.
@@ -325,7 +329,7 @@ export function SheetPlayer({
           className="mx-auto w-full max-w-3xl min-w-0 space-y-5 px-4 pt-5 pb-[55vh]"
           style={{ fontSize: `${TEXT_SIZES[size] ?? TEXT_SIZES[DEFAULT_SIZE]}px` }}
         >
-          <SheetDetails details={shownDetails} />
+          <SheetDetails details={{ ...details, key: shownKey }} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm">
             {hasChords && (
               <div role="group" aria-label="Transpose" className="flex items-center gap-1">
@@ -387,6 +391,18 @@ export function SheetPlayer({
                   Shapes
                 </button>
               )}
+              {canSound && (
+                <button
+                  type="button"
+                  className={toggle(sounding)}
+                  aria-pressed={sounding}
+                  onClick={() => changeSounding(sounding ? -1 : 1)}
+                  title="Show the chords as they sound with the capo, to play along on keys"
+                >
+                  {sounding && <Check aria-hidden className="size-4" />}
+                  As it sounds
+                </button>
+              )}
               {durationSeconds !== null && (
                 <button
                   type="button"
@@ -404,20 +420,10 @@ export function SheetPlayer({
               )}
             </div>
           </div>
-          {capoShift > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 font-sans text-sm text-muted-foreground">
-              <p>For keys: chords as they sound with the capo on fret {capoShift}.</p>
-              {!shapes && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setInstrument('guitar')}
-                >
-                  Guitar chords
-                </Button>
-              )}
-            </div>
+          {sounding && (
+            <p className="font-sans text-sm text-muted-foreground">
+              Chords as they sound with the capo on fret {details.capo}.
+            </p>
           )}
           {shapes && !panel && (
             <section

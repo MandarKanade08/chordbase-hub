@@ -6,53 +6,82 @@
 // appears in a line of words is not moved.
 
 import { chordParts, mod12, notePitch, splitChordLine } from './chord-name';
-import { isValidKey } from './key';
 import { chordsAsTyped, type SheetLine } from './sheet';
+import { guessKey, isDiminished, isSoundingKey, readKey, type Tonic } from './sheet-key';
 
 /** Furthest shift either way: eleven semitones reach every key. */
 export const TRANSPOSE_MAX = 11;
 
-const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
-const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
-// The spelling the key picker uses (key.ts): the names most players read fastest.
-const MIXED = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+// The names most players read fastest, as the key picker has them (key.ts).
+const EVERYDAY = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+const LETTERS = 'CDEFGAB';
 
-/** How to write the notes that have two names. */
-export type Spelling = 'sharp' | 'flat' | 'mixed';
-const NAMES: Record<Spelling, readonly string[]> = { sharp: SHARP, flat: FLAT, mixed: MIXED };
+/** Names for the twelve notes, C first. A diminished chord may need another name than the rest. */
+export interface Spelling {
+  names: readonly string[];
+  diminished: readonly string[];
+}
+
+function keyName({ pitch, minor }: Tonic): string {
+  // G# minor has five sharps; nobody writes A flat minor with its seven flats.
+  if (minor) return pitch === 8 ? 'G#m' : `${EVERYDAY[pitch]}m`;
+  return EVERYDAY[pitch] ?? 'C';
+}
 
 /**
- * The key a sheet lands in. Keys the picker knows (`G`, `F#m`, `Bb`) move and are spelled as the
- * picker spells them; anything else is returned as it is.
+ * The key a sheet lands in. Keys the picker knows (`G`, `F#m`, `Bb`) move and take their common
+ * name; anything else is returned as it is.
  */
 export function transposeKey(key: string, semitones: number): string {
-  if (!isValidKey(key) || mod12(semitones) === 0) return key;
-  const minor = key.endsWith('m');
-  const root = minor ? key.slice(0, -1) : key;
-  return MIXED[mod12(notePitch(root) + semitones)] + (minor ? 'm' : '');
+  const from = readKey(key);
+  if (!from || mod12(semitones) === 0) return key;
+  return keyName({ ...from, pitch: mod12(from.pitch + semitones) });
 }
+
+// The notes with a sign, a fifth apart, from the flattest to the sharpest; C stands at 6.
+const FIFTHS = 'Gb Db Ab Eb Bb F C G D A E B F# C# G# D# A#'.split(' ');
 
 /**
- * Sharps or flats for the chords of a key: flat keys (F, Bb, Eb, Ab and their relatives) read
- * `Bb`, sharp keys read `A#`… C major and A minor take the picker's mix.
+ * How the chords of a key are written: the twelve notes nearest to it in the circle of fifths. So
+ * the notes of the key have their own names (`F#` in E, `Gb` only where the key has it or borrows
+ * it), and the usual chords from outside it as well: `Bb` in C, `Db` in F, `G#` in A minor. A
+ * diminished chord from outside leads up into the next one: `G#dim` before Am.
  */
 export function spellingForKey(key: string): Spelling {
-  if (!isValidKey(key)) return 'mixed';
-  const minor = key.endsWith('m');
-  const root = minor ? key.slice(0, -1) : key;
-  if (root.endsWith('b')) return 'flat';
-  if (root.endsWith('#')) return 'sharp';
-  const major = mod12(notePitch(root) + (minor ? 3 : 0));
-  if (major === 0) return 'mixed';
-  return major === 5 || major === 10 || major === 3 || major === 8 ? 'flat' : 'sharp';
+  const tonic = readKey(key);
+  if (!tonic) return { names: EVERYDAY, diminished: EVERYDAY };
+  const at = FIFTHS.indexOf(tonic.minor ? key.slice(0, -1) : key);
+  const names: string[] = [...EVERYDAY];
+  const diminished: string[] = [...EVERYDAY];
+  // Keys nobody writes (E#, Cb) are not in the row and keep the everyday names.
+  if (at < 0) return { names, diminished };
+  const [first, scale] = tonic.minor ? [at - 6, at - 4] : [at - 4, at - 1];
+  for (let i = Math.max(first, 0); i < Math.min(first + 12, FIFTHS.length); i += 1) {
+    const name = FIFTHS[i] ?? 'C';
+    const pitch = notePitch(name);
+    names[pitch] = name;
+    const outside = i < scale || i > scale + 6;
+    diminished[pitch] = outside && name.endsWith('b') ? sharpName(pitch) : name;
+  }
+  return { names, diminished };
 }
 
-function transposeNote(note: string, semitones: number, spelling: Spelling | null): string {
-  const sign = note[1];
-  // No key to go by: keep the writer's habit. A flat stays a flat, a sharp a sharp.
-  const habit =
-    sign === 'b' || sign === '♭' ? 'flat' : sign === '#' || sign === '♯' ? 'sharp' : 'mixed';
-  return NAMES[spelling ?? habit][mod12(notePitch(note) + semitones)] ?? note;
+const sharpName = (pitch: number) => FIFTHS.findLast((name) => notePitch(name) === pitch) ?? 'C';
+
+// Where a bass note stands in its chord, counted in letters: the third of D is an F of some kind.
+const BASS_LETTERS: Record<number, number> = { 2: 1, 3: 2, 4: 2, 5: 3, 7: 4, 9: 5, 10: 6, 11: 6 };
+
+/**
+ * The bass of a slash chord, named from the chord it belongs to: `D/F#`, `A/C#`, `Gm/Bb`, never
+ * `D/Gb`. Where that gives a name nobody reads (`E#`, `F##`) the plain one is used.
+ */
+function bassName(root: string, pitch: number, spelling: Spelling): string {
+  const fallback = spelling.names[pitch] ?? 'C';
+  if (pitch === notePitch(root)) return root;
+  const letters = BASS_LETTERS[mod12(pitch - notePitch(root))];
+  if (letters === undefined || fallback.length === 1) return fallback;
+  const letter = LETTERS[(LETTERS.indexOf(root.charAt(0)) + letters) % 7] ?? 'C';
+  return [`${letter}#`, `${letter}b`].find((name) => notePitch(name) === pitch) ?? fallback;
 }
 
 const TYPESET = /[♯♭]/;
@@ -64,18 +93,19 @@ const TYPESET = /[♯♭]/;
 export function transposeChord(
   chord: string,
   semitones: number,
-  spelling: Spelling | null,
+  spelling: Spelling = { names: EVERYDAY, diminished: EVERYDAY },
   typeset = TYPESET.test(chord),
 ): string {
   const parts = chordParts(chord);
   if (!parts) return chord;
-  const move = (note: string) => {
-    const moved = transposeNote(note, semitones, spelling);
-    return typeset ? moved.replace('#', '♯').replace(/b$/, '♭') : moved;
-  };
-  const star = parts.bass ? (/\*+$/.exec(parts.middle)?.[0] ?? '') : '';
+  const sign = (note: string) => (typeset ? note.replace('#', '♯').replace(/b$/, '♭') : note);
+  const names = isDiminished(parts.middle) ? spelling.diminished : spelling.names;
+  const root = names[mod12(notePitch(parts.root) + semitones)] ?? parts.root;
+  if (!parts.bass) return sign(root) + parts.middle;
+  const star = /\*+$/.exec(parts.middle)?.[0] ?? '';
   const middle = parts.middle.slice(0, parts.middle.length - star.length);
-  return move(parts.root) + middle + (parts.bass ? `/${move(parts.bass)}${star}` : '');
+  const bass = bassName(root, mod12(notePitch(parts.bass) + semitones), spelling);
+  return `${sign(root)}${middle}/${sign(bass)}${star}`;
 }
 
 /**
@@ -86,7 +116,7 @@ export function transposeChord(
 export function transposeChordLine(
   line: string,
   semitones: number,
-  spelling: Spelling | null,
+  spelling?: Spelling,
   typeset?: boolean,
 ): string {
   let owed = 0;
@@ -111,16 +141,21 @@ export function transposeChordLine(
 }
 
 /**
- * The sheet moved by `semitones`. With the sheet's key known the chords are spelled for the key
- * it lands in; without it each chord keeps its own sharps or flats.
+ * The sheet moved by `semitones`, its chords written as usual in `into`, the key they land in.
+ * Without a key to go by, that is the one the chords fit best.
  */
 export function transposeSheet(
   lines: SheetLine[],
   semitones: number,
-  key: string | null,
+  into: string | null,
 ): SheetLine[] {
   if (mod12(semitones) === 0) return lines;
-  const spelling = key && isValidKey(key) ? spellingForKey(transposeKey(key, semitones)) : null;
+  let key = into;
+  if (!readKey(key)) {
+    const guess = guessKey(lines);
+    key = guess && keyName({ ...guess, pitch: mod12(guess.pitch + semitones) });
+  }
+  const spelling = spellingForKey(key ?? '');
   // One sheet, one way of writing: where one chord has a ♭, a chord that gains one gets it too.
   const typeset = chordsAsTyped(lines).some((text) => TYPESET.test(text));
   return lines.map((line): SheetLine => {
@@ -141,4 +176,32 @@ export function transposeSheet(
     }
     return line;
   });
+}
+
+export interface SheetView {
+  lines: SheetLine[];
+  /** The key to show above the sheet. */
+  key: string | null;
+}
+
+/**
+ * A sheet as the play view shows it: moved by the member's own `shift` and, when `sounding` is
+ * asked for, up by the capo as well (BR-18.16). A capo by itself changes nothing: with no shift
+ * the sheet and its key are as typed.
+ */
+export function viewSheet(
+  lines: SheetLine[],
+  noted: { key: string | null; capo: number | null },
+  shift: number,
+  sounding: boolean,
+): SheetView {
+  const { key } = noted;
+  const capo = noted.capo ?? 0;
+  const moved = shift + (sounding ? capo : 0);
+  // The noted key already counts the capo when it is the key the song sounds in.
+  const counted = isSoundingKey(lines, key, capo) ? capo : 0;
+  return {
+    lines: transposeSheet(lines, moved, key && transposeKey(key, moved - counted)),
+    key: key && transposeKey(key, counted > 0 ? shift : moved),
+  };
 }

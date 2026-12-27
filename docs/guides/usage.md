@@ -133,7 +133,7 @@ A few things make it easier to read. None of them is required.
 - Put a section name on its own line, such as `[Chorus]` or `Verse 2:`.
 - For a medley, start each part with `# ` and its name, for example `# Dus Bahane`.
 - Type chords on the line above the words. Your spaces are kept, so they stay lined up.
-- Above the sheet you can note the **key**, the **capo** fret, the **tempo** and a short **note**.
+- Above the sheet you can note the **key**, the **capo** fret, the **tempo** and a short **note**. With a capo, type the chords as the guitarist plays them. The key can be the one the song sounds in or the one of the typed chords; the app works out which from the chords.
 - Copied a sheet from another chords app? If its chords sit in square brackets inside the words, like `[Am]Hello [G]world` (this is called ChordPro), paste it as it is. The chords are shown above the words.
 
 A small example:
@@ -166,6 +166,7 @@ Open **Sheet** on the song's row, or **Chord sheet** on the song's page. The scr
 | **As written** | Puts the chords back as they were typed |
 | **Wrap lines** | Breaks long lines at the edge of the screen. Every chord stays over its word |
 | **Shapes** | Shows how to play each chord of the sheet |
+| **As it sounds** | For **Keys** and a sheet with a capo: shows the chords as they sound with the capo |
 | **Fit to 3:45** | The page scrolls at the pace of the song and reaches the end when the song does. Shown when the song has a length |
 | **×** at the top left | Close |
 
@@ -184,7 +185,7 @@ Tap any chord in the sheet. Its shape opens at the bottom of the screen, with th
 - On a guitar, **1 of 3** shows other places on the neck to play the same chord.
 - Press **Shapes** to see all chords of the sheet at once. On a laptop they stand beside the sheet from the start.
 - Transpose the sheet and the shapes change with it. There is nothing to type in.
-- With a capo, the sheet names the shapes the guitarist holds. Choose **Keys** and the whole sheet changes to the chords as they sound, so a keyboard fits in.
+- A sheet with a capo is shown as it was typed: the shapes the guitarist holds. To play along on a keyboard, choose **Keys** and switch **As it sounds** on. The chords then move up by the capo.
 - In a guitar picture the thick strings are on the left. **o** is an open string, **×** one you do not play, and a number at the side tells you the fret.
 - *No shape known* means the app has no shape for that chord. It happens with rare chords and with names it does not understand.
 

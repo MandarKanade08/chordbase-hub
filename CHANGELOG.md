@@ -9,7 +9,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 Asked for by the owner. No migration, no new dependency, no call to any other site.
 
 - **Chord shapes for guitar and keys** in the play view (BR-18.14, [ADR-0028](docs/adr/0028-chord-shapes.md)): tap a chord to see how it is played, or switch **Shapes** on to see all chords of the sheet, beside it on a wide screen and in a row above it on a phone. They are worked out from the chord names, so every sheet already stored has them, and they change with *Transpose*. Up to three guitar shapes per chord, the usual one first.
-- **Keys with a capo** (BR-18.16): with *Keys* chosen, a sheet with a capo is shown as it sounds.
+- **Keys with a capo** (BR-18.16): a sheet with a capo is shown as typed. With *Keys* chosen, the switch **As it sounds** moves it up by the capo for a keyboard that plays along; it is off until a member turns it on, for each song.
 
 ### Fixed
 
@@ -19,6 +19,8 @@ Asked for by the owner. No migration, no new dependency, no call to any other si
 
 ### Changed
 
+- **Transposed chords get the names in common use** (BR-18.10): `F#` except in keys that have a `Gb`, `D/F#` and `A/C#` instead of `D/Gb` and `A/Db`, `G#dim` before `Am`, and G# minor instead of Ab minor. A sheet without a key is named for the key its chords fit best. Sheets that are not transposed look as before.
+- **A sheet with a capo whose key is the one the song sounds in** (F#m, capo 2, chords typed as Em…) was transposed with the names of a wrong key, `Gbm` instead of `F#m`. The app now works out from the chords which key was noted.
 - On screens from 1024 px the shapes are on until a member switches **Shapes** off.
 
 ### Not verified
