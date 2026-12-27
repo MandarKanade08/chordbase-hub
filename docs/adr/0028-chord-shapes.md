@@ -31,7 +31,9 @@ Chosen option: "Work the shapes out from the chord's name, in the app's own code
 * **Guitar** (`src/lib/music/chord-shapes.ts`): two short tables hold the shapes players know, open chords and barre shapes that move along the neck. For every other chord the neck is searched for shapes that hold the right notes, have the right bass and can be held by four fingers over four frets; the easiest comes first. Up to three shapes, each in another place on the neck. A guitar may leave out the fifth of a chord of four or more notes, and the ninth of an 11th or 13th chord.
 * **Keys:** the notes in close position, 9ths and above on top; over another note of the chord, the inversion.
 * **A name it does not understand gets no shape**, and says so; so does a rare chord no hand can hold on a guitar, such as `C7b9/B`.
-* **Keys and a capo.** With a capo the sheet names the shapes the guitarist holds, which sound higher. With *Keys* chosen the whole sheet moves up by the capo, so that names and shapes are what a keyboard plays, and a line says so. Chord sites do the same.
+* **Keys and a capo.** With a capo the sheet names the shapes the guitarist holds, which sound higher. The sheet is shown as typed all the same, also with *Keys*; a switch, *As it sounds*, moves it up by the capo for a keyboard that plays along. At first choosing *Keys* did that by itself; the owner found that a sheet must not differ from what was typed unless a member asks for it (changed the same day).
+* **Which key was noted.** With a capo, members note either the key the song sounds in or the key of the typed chords. Asking for one of them would need every stored sheet to be checked, so the chords decide: the key they fit better is theirs (`src/lib/music/sheet-key.ts`).
+* **Names after transposing** come from the key the chords land in, taken as the twelve notes nearest to it in the circle of fifths; the bass of a slash chord is named from its chord. One fixed list of names (always `F#`) was the alternative; it is simpler, but writes `Ab C# Eb` in A flat.
 * **Chosen on the device:** the instrument and whether shapes are shown, like the text size.
 * **In the sheet, chords are not buttons.** They can be tapped, but do not take the focus: a sheet has a hundred of them, and a focused one would take the Space key from the scroll. The list of shapes has a real button for each chord.
 
@@ -46,6 +48,7 @@ Chosen option: "Work the shapes out from the chord's name, in the app's own code
 ### Confirmation
 
 * `src/lib/music/chord-shapes.test.ts`: every kind of chord on every root and over every bass (more than 1,100 names) has a shape; each shape is checked from the strings up for foreign notes, missing notes, the bass, its width and its fingers; the usual shapes come first for a list of common chords.
+* `src/lib/music/sheet-key.test.ts`, `src/lib/music/transpose.test.ts`: which key was noted, the names in each key, and a sheet with a capo as typed and as it sounds.
 * `src/lib/music/chord-name.test.ts`: the notes of some 70 spellings; words are not chords; hostile input is read in linear time.
 * Before release the old and the new reader were compared on 300,000 random lines of chords, marks and words in the old spellings: every line was read and transposed the same.
 
