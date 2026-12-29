@@ -160,6 +160,7 @@ Longest gap is computed in TypeScript from the ordered play dates of one song (`
 - Tables `songs` and `activity_events` (migration `0002_songs_and_activity`). `songs` has a unique `(band_id, id)` key for band-scoped foreign keys later, an index on `(band_id, normalized_title, normalized_artist)` for the duplicate check and one on `(band_id, archived_at)` for list filtering.
 - Normalisation lives in `src/lib/text/normalize.ts`. Stored form: lower case, accents removed, apostrophes **removed** (so "Don't" and "Dont" match; the rule "punctuation → space" is applied to every other mark), whitespace collapsed. Match form additionally drops bracketed qualifiers, trailing "- live / acoustic / remaster / year" parts and "feat." credits.
 - Duplicate rule (BR-03.1): core titles equal and (either artist empty or artists equal). Compared in memory across all songs of the band, archived ones included.
+- Bulk upload (FR-20) needs no table and no migration. Its wider search for look-alikes is `src/features/songs/import-match.ts`; everything the rule above finds, it finds too (tested on the starter songbook).
 - Genre keeps the capitalisation typed and is compared case-insensitively; tags are stored lower-cased and de-duplicated (at most 10, 30 characters each).
 
 ## Implementation notes (M4)

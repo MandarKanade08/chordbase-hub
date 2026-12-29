@@ -88,9 +88,10 @@ Reads: Server Component → `queries.ts` function with `ctx` → plain serialisa
 - Auth cookie: HTTP-only, Secure, SameSite=Lax; session stored in DB so deactivation takes effect immediately (guard re-reads membership every request).
 - **Band id never from the client.** Composite FKs add a DB-level safety net.
 - `/setup` only when zero users (+ optional `SETUP_TOKEN`); invites/reset links are random 256-bit tokens, hash stored, single-use, expiring.
-- Rate limiting for sign-in, link redemption and online search via a small DB-backed counter (no Redis; [ADR-0004](../adr/0004-authentication.md)).
+- Rate limiting for sign-in, link redemption, online search and bulk upload via a small DB-backed counter (no Redis; [ADR-0004](../adr/0004-authentication.md)).
 - **Outbound call hygiene (MusicBrainz):** server-side only; query text only; identifying `User-Agent` from env; 3 s timeout; 7-day DB cache; 1 req/s spacing; circuit breaker; response parsed with Zod and treated as untrusted data (rendered escaped, never as HTML).
 - Security headers via `next.config` (CSP without third-party origins, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors none).
+- **Uploaded lists** (FR-20) are untrusted text: split into strings by our own linear-time reader, size-limited before reading, validated per song on the server with the rules of the add-song form, shown escaped, rate-limited per member. What the browser says about a song's status is never used.
 - Exports sanitise CSV cells; never include credentials/tokens.
 - Dependency hygiene: `npm audit` in `verify` (report-only), lockfile committed.
 - Threat model summary: untrusted = every client input and every pasted URL; trusted = server code + DB. Highest-value risks: cross-band access (mitigated by guard + FKs + matrix test), account takeover via leaked links (single-use, short expiry, admin-mediated), stored XSS via notes/comments (React escaping, no `dangerouslySetInnerHTML`, `http(s)` URL allow-list).

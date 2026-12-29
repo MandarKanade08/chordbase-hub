@@ -12,8 +12,8 @@ describe('navigation definition (spec 03)', () => {
     expect(all).not.toContain('rehears');
   });
 
-  it('offers the two quick actions: add a song and create an event', () => {
-    expect(ADD_ACTIONS.map((a) => a.href)).toEqual(['/songs/new', '/events/new']);
+  it('offers the quick actions: add a song, upload many, create an event', () => {
+    expect(ADD_ACTIONS.map((a) => a.href)).toEqual(['/songs/new', '/songs/bulk', '/events/new']);
   });
 });
 

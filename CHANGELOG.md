@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (bulk upload; 2026-12-29)
+
+Asked for by the owner. No migration, no new dependency, no public API, no call to any other site.
+
+- **Bulk upload** (FR-20, [ADR-0029](docs/adr/0029-bulk-upload-from-a-list.md)): paste a list from a spreadsheet or an AI chat, or choose a CSV file, and add up to 500 songs at once. The page shows the format and has a template. A review comes first: every song is *New*, *Possible duplicate*, *Duplicate* or *Needs fixing*, with the reason; songs can be corrected, ticked, filtered and taken out of the list there. Reached from **Bulk upload** in the Songbook and from **+**.
+- The review looks wider for duplicates than adding one song does: other spellings and spacings, the same title by another artist, a film name after a dash.
+- The server checks everything again when saving. A song somebody added in the meantime is left out and shown, and the same upload sent twice adds nothing twice. The activity log gets one line per upload.
+
+### Changed
+
+- **+** has a third entry, *Upload many songs*.
+
+### Not verified
+
+- Files were made by tests and by hand in the documented formats, not saved from Excel or Google Sheets on a real machine.
+- Not tried on a real phone; the screens were checked in a browser at phone width.
+
 ### Added (chord shapes; 2026-12-27)
 
 Asked for by the owner. No migration, no new dependency, no call to any other site.

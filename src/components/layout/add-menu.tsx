@@ -1,11 +1,15 @@
-import { CalendarPlus, Music, Plus } from 'lucide-react';
+import { CalendarPlus, ListPlus, Music, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Menu, menuItemClass } from './menu';
 import { ADD_ACTIONS } from './nav-items';
 
-const ICONS = { '/songs/new': Music, '/events/new': CalendarPlus } as const;
+const ICONS = {
+  '/songs/new': Music,
+  '/songs/bulk': ListPlus,
+  '/events/new': CalendarPlus,
+} as const;
 
 /**
  * The global "+" quick actions (spec 03).

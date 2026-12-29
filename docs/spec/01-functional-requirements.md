@@ -26,6 +26,8 @@ Screens are in [03-screens-and-ux](03-screens-and-ux.md); data in [04-data-model
 | FR-16 | Advanced Songbook filters and sorting | P2 (basic ones MVP, see FR-03) |
 | FR-17 | AI metadata and setlist recommendations | P3 |
 | FR-18 | Chord sheets: editor and play view with auto-scroll | **MVP** (stages 1 and 2 built; offline planned) |
+| FR-19 | Personal playlists | After MVP (built) |
+| FR-20 | Bulk upload of songs from a list, with a review | After MVP (built) |
 
 ## Cross-cutting rules (apply to every FR)
 
@@ -283,7 +285,7 @@ Removed from scope. Chord/YouTube/Spotify links, planned key and plan notes are 
 **BR**
 - BR-12.1 Export includes songs (with their length), their chord sheets (FR-18), events, setlist items (with their votes), every member's personal playlists (FR-19), members (name, login ID, email if any, picture, instruments, bio, role, active — no password data, no tokens; the login ID is what a restore needs to let people sign in again). Schema-versioned (`exportVersion`, now 5); `db:restore` still accepts version 1 to 4 files (members of a version 1 file get login IDs from their emails; older files have no chord sheets, no playlists or no song lengths, and restore as such). The metadata cache is not exported.
 - BR-12.2 Export is generated on demand, streamed to the admin, and not stored.
-- BR-12.3 There is no import UI. Restore is an operator CLI (`npm run db:restore -- export.json`, M6) that loads an export into an **empty** database after migrations; it refuses to run on a non-empty one. The first active admin gets the password given in `RESTORE_ADMIN_PASSWORD`; other members receive reset links from the Members page. See [deployment guide](../guides/deployment.md#backup-and-restore).
+- BR-12.3 There is no import UI for a backup (songs alone can be added from a list, FR-20). Restore is an operator CLI (`npm run db:restore -- export.json`, M6) that loads an export into an **empty** database after migrations; it refuses to run on a non-empty one. The first active admin gets the password given in `RESTORE_ADMIN_PASSWORD`; other members receive reset links from the Members page. See [deployment guide](../guides/deployment.md#backup-and-restore).
 
 **AC** Given a Member, the export route returns 403. Given admin, the JSON validates against the published export schema and contains no `password`/`token` fields.
 
@@ -424,3 +426,33 @@ Decision and reasoning: [ADR-0024](../adr/0024-personal-playlists.md).
 - AC-19.7 Given an export, when it is restored into an empty database, then every playlist has its owner, songs, order and notes; a version 3 file restores with no playlists.
 
 **Not built:** recording practice or personal performances; sharing a playlist with bandmates; adding a playlist's songs to an event that already exists (a new event can start from one, BR-06.6); adding to a playlist from a Songbook row.
+
+## FR-20 Bulk upload — after MVP
+
+A member adds many songs at once from a list, pasted or in a CSV file, and reviews it before anything is added ([ADR-0029](../adr/0029-bulk-upload-from-a-list.md)).
+
+**US-20.1** As a member, I paste my list or choose a CSV file, and the page shows me how the list has to look.
+**US-20.2** As a member, I see which songs are new, which the band already has and which have a mistake, and I choose what is added.
+**US-20.3** As a member, I correct a song on the spot instead of going back to my file.
+
+**BR**
+- BR-20.1 **Input.** The page *Bulk upload* takes pasted text or a file (`.csv`, `.tsv`, `.txt`); a file's text is put into the same box. It shows the format: the rules, an example, a table of all columns, a template to download and the headings to copy. Any member can use it. At most 500 songs and 800 kB per list.
+- BR-20.2 **Reading.** The first line names the columns, in any order; common other names (*Song*, *Singer*, *Key*) are understood. Only **Title** is required. The headings are those of the Songbook CSV export, so an exported file can be read. Values are separated by commas, semicolons or tabs, which is recognised; quotation marks work as usual in CSV. Columns the app has no place for are named and ignored. Without headings the page says so and offers to read the columns in the order of the table; it does not guess. A line that may have been read wrongly is marked for correction and cannot be added before: more values than columns, a missing or curly quotation mark, letters that were lost (`????`). A column without a heading that has values is named. Workbooks, binary files, text that is not UTF-8 and a quotation mark that never closes are each explained.
+- BR-20.3 **Tidying.** Read as meant: `f# minor` as `F#m`, a web address without `https://`, `n/a` and `-` as not known (not in a title), tags separated by `;` or `,`, and the length `3:45` that a spreadsheet turned into `03:45:00`. Up to two hours such a length is kept as written, because `1:05:00` can be meant. Where a reading could be wrong (a length, a key such as `AM`, a comma followed by a space) the row says so.
+- BR-20.4 **Review.** Nothing is saved before the member presses *Add n songs*. Each song is **New**, **Possible duplicate**, **Duplicate** or **Needs fixing**, with the reason: the message of the add-song form for a wrong value, a link to the song it looks like, or the line it repeats.
+- BR-20.5 **Look-alikes** are searched among all songs of the band, archived ones included, and among the earlier songs of the list. *Duplicate*: same title and same artist (or none on both sides). *Possible*: everything else BR-03.1 calls a likely duplicate (another version, one side without an artist), and also the same title by another artist, another spelling or spacing (one letter from five letters on, two from ten on; different numbers are never a misspelling) and titles that share the part before or after a dash or colon ("Tum Hi Ho - Aashiqui 2", "Ed Sheeran - Perfect").
+- BR-20.6 **Choosing.** New songs are ticked, others are not; a song that needs fixing cannot be ticked. *Select all* (of the songs shown), *Select all except duplicates*, a filter per status with its count, and *Remove duplicates from list*. What was taken out of the list can be put back; the Songbook is never touched. A ticked duplicate is added as a song of its own.
+- BR-20.7 **Saving.** All checks are repeated on the server. A song that turns out invalid, or that looks like a song the member was not shown, is left out and reported; the others are added in one transaction, in the order of the list, with the member as the one who added them. Sending the same request twice adds nothing twice. The activity log gets one line with the number of songs.
+- BR-20.8 **Correcting.** Every value of a song can be edited in the review; the song is then judged as if it were new. When songs are taken out or put back, the others are checked again if that can change anything: this never ticks a song, and unticks one only when it is judged worse or looks like a song the member was not shown.
+- BR-20.9 **Limits.** 60 checks a minute and 20 uploads in 10 minutes per member.
+- BR-20.10 **Leaving.** The list is kept in the browser tab until the songs are added or the list is discarded, and is offered again only to the same member. A list is never replaced or discarded without asking, and closing the tab asks first.
+- BR-20.11 Not part of an upload: chord sheets, playlists, changing songs the band already has, and undoing an upload.
+
+**AC**
+- AC-20.1 Given `Title;Singer;Key` as first line and `Perfect;Ed Sheeran;g` as second, the review shows "Perfect" by Ed Sheeran in G.
+- AC-20.2 Given the band has "Perfect" by Ed Sheeran, a list with "perfect / ed sheeran", "Perfect (Live) / Ed Sheeran", "Perfect" without artist, "Perfect / Fairground Attraction" and "Perfekt / Ed Sheeran" shows the first as *Duplicate* and the others as *Possible duplicate*, none of them ticked.
+- AC-20.3 Given a song with the link `javascript:alert(1)`, it needs fixing and cannot be added, in the review or by a request made by hand.
+- AC-20.4 Given somebody adds "Hello" by Adele while a list with it is under review, saving leaves it out, says so, and adds the others.
+- AC-20.5 Given the answer to *Add* is lost, pressing it again adds no song a second time.
+- AC-20.6 Given two members upload the same 500 songs at the same moment, 500 songs are added.
+- AC-20.7 Given a signed-out caller, both operations answer `UNAUTHENTICATED` and nothing changes.

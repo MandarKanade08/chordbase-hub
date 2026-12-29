@@ -76,10 +76,15 @@ export default async function SongbookPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Songbook"
         action={
-          <Link href="/songs/new" className={buttonVariants()}>
-            <Plus aria-hidden className="size-4" />
-            Add song
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/songs/bulk" className={buttonVariants({ variant: 'outline' })}>
+              Bulk upload
+            </Link>
+            <Link href="/songs/new" className={buttonVariants()}>
+              <Plus aria-hidden className="size-4" />
+              Add song
+            </Link>
+          </div>
         }
       />
 
