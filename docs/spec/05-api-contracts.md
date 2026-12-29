@@ -48,6 +48,8 @@ Expected failures are returned, not thrown. Unexpected errors are logged (no PII
 | `getSongSheet` | `{ songId }` | M | `{ song, sheet \| null }` (FR-18) | `NOT_FOUND` |
 | `saveSongSheet` | `{ songId, body, key?, capo?, tempo?, note? }` (empty `body` removes the sheet) | M | `{ saved }`; replaces the whole sheet | `VALIDATION`, `NOT_FOUND` |
 | `addStarterSongbook` | — | A | `{ added, skipped }`; adds the songs of the starter list the band does not have yet (BR-03.12); repeat-safe | `FORBIDDEN` |
+| `checkImport` | `{ songs: { row, values }[] }`, 1–500 songs; `row` is the browser's own number (unique), `values` are texts by field name | M | One verdict per song: `{ row, status: 'ready' \| 'possible' \| 'duplicate' \| 'error', errors, matches, repeats }` (FR-20). Saves nothing. `RATE_LIMITED` above 60 a minute |
+| `importSongs` | `{ songs: { row, values, seen, repeatOk }[] }`; `seen` = ids of the look-alikes the member was shown (up to 10), `repeatOk` = was shown that the song is in the list twice | M | `{ added: { row, id }[], skipped: verdict[] }`. Every check is repeated; a song with a look-alike that is not in `seen` is skipped (BR-20.7). `RATE_LIMITED` above 20 in 10 minutes |
 | `setSongLink` | `{ id, field: 'chordUrl' \| 'lyricsUrl', url? }` (blank removes) | M | `{ song }`; only that link changes (BR-03.8, BR-03.11). Replaces the retired `setSongStatus` ([ADR-0021](../adr/0021-remove-song-status.md)) |
 | `archiveSong` / `restoreSong` | `{ id }` | A | `{}` |
 

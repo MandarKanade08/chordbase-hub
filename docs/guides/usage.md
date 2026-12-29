@@ -13,6 +13,7 @@ New here? Read [Getting started](#getting-started) and [Finding your way around]
 | See what the band is playing next | **Home** |
 | Find a song and open its chords | **Songbook** |
 | Add a song the band should try | **Songbook**, then **Add song** |
+| Add a whole list of songs at once | **Songbook**, then **Bulk upload** |
 | Read chords from your phone while playing | **Sheet** or **Chords** on any song |
 | Decide what to play at the next jam | **Events**, then the event's setlist |
 | Say which songs you would like to play | Thumbs up or down on the setlist |
@@ -59,7 +60,7 @@ There are three main places:
 - **Songbook**: every song of the band.
 - **Events**: your rehearsals, jams and gigs, each with its list of songs.
 
-**On a phone** these three are at the bottom of the screen. The round **+** adds a song or an event. Tap your picture at the top right for **Playlists**, **Members**, **Profile**, **Help** and **Sign out**.
+**On a phone** these three are at the bottom of the screen. The round **+** adds a song, a list of songs or an event. Tap your picture at the top right for **Playlists**, **Members**, **Profile**, **Help** and **Sign out**.
 
 **On a computer** everything is in the bar on the left, and **+ New** is at the top right.
 
@@ -93,6 +94,32 @@ The quickest way, if you have the song open on Ultimate Guitar:
 No link at hand? Press **Add song**, type the title, and press **Add song**. The title is all you need; you can add the rest later.
 
 If the band already has that song, the site asks you first. Choose **Use existing**, or **Add anyway** if yours really is a different version.
+
+### Add many songs at once
+
+You have a list in Excel, Google Sheets or from an AI chat? Add it in one go.
+
+1. In the Songbook press **Bulk upload**.
+2. Copy the rows of your list, headings included, and paste them into the box. Or press **Choose CSV file**.
+3. Press **Review songs**. Nothing is added yet.
+4. Look through the list. New songs are ticked. Songs the band may already have are not; tick one only if yours really is a different version.
+5. Press **Add songs** at the bottom. The button tells you how many.
+
+The first line of the list names the columns. Only **Title** is needed; the page shows the others, with an example. **Download template** gives you a file with the right headings.
+
+In the review:
+
+- **Needs fixing** means a value is wrong, for example a link that is not a web address. Press the pencil, correct it and press **Save and check**.
+- **Select all except duplicates** ticks the new songs only.
+- **Remove duplicates from list** takes them out of your list. The Songbook stays as it is.
+
+Good to know:
+
+- A list can have up to 500 songs. Split a longer one.
+- Saving from Excel? Choose **CSV UTF-8**. The plain **CSV** loses Hindi letters. Copying and pasting the cells always works.
+- A list from an AI tool can hold made-up links and keys. Open a few before you add them.
+- The same song written in Hindi and in English letters is not recognised as one song.
+- An upload cannot be undone in one step. An admin can archive songs one by one.
 
 ### Save the chords link, so everyone opens the same page
 

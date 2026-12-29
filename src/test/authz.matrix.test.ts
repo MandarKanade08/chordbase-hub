@@ -18,6 +18,7 @@ import * as playlists from '@/features/playlists/service';
 import type { ServiceCtx } from '@/features/members/service';
 import * as songsService from '@/features/songs/service';
 import * as songSheet from '@/features/songs/sheet';
+import * as songImport from '@/features/songs/import';
 import * as settingsService from '@/features/settings/service';
 import { searchSongMetadata } from '@/features/songs/online-search';
 import {
@@ -203,6 +204,14 @@ function songCalls() {
       songSheet.saveSongSheet(ctx, saveSongSheetInputSchema.parse({ songId: id, body: 'Am  G' })),
     'songs.addStarter': (ctx: ServiceCtx) =>
       songsService.addStarterSongbook(ctx, [{ title: `Matrix starter ${Math.random()}` }]),
+    'songs.checkImport': (ctx: ServiceCtx) =>
+      songImport.checkImport(ctx, { songs: [{ row: 0, values: { title: 'Matrix check' } }] }),
+    'songs.import': (ctx: ServiceCtx) =>
+      songImport.importSongs(ctx, {
+        songs: [
+          { row: 0, values: { title: `Matrix ${Math.random()}` }, seen: [], repeatOk: false },
+        ],
+      }),
     'songs.archive': (ctx: ServiceCtx, _o: Actor, id: string) =>
       songsService.archiveSong(ctx, { id }),
     'songs.searchOnline': (ctx: ServiceCtx) =>

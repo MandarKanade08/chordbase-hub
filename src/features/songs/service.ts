@@ -193,6 +193,46 @@ export async function checkDuplicates(
 
 // ---- Commands --------------------------------------------------------------------------------
 
+/**
+ * The row for a new song from validated input. `place` is its position when several songs are
+ * added at once: they are written a millisecond apart, so "recently added" keeps their order.
+ */
+export function newSongRow(
+  actor: Actor,
+  input: CreateSongInput,
+  now: Date,
+  place = 0,
+): typeof songs.$inferInsert {
+  return {
+    bandId: actor.bandId,
+    title: input.title,
+    artist: input.artist ?? null,
+    normalizedTitle: normalizeStored(input.title),
+    normalizedArtist: normalizeStored(input.artist ?? ''),
+    chordUrl: input.chordUrl ?? null,
+    lyricsUrl: input.lyricsUrl ?? null,
+    youtubeUrl: input.youtubeUrl ?? null,
+    spotifyUrl: input.spotifyUrl ?? null,
+    genre: input.genre ?? null,
+    tags: input.tags,
+    preferredKey: input.preferredKey ?? null,
+    durationSeconds: input.duration ?? null,
+    notes: input.notes ?? null,
+    externalSource: input.externalSource ?? null,
+    externalId: input.externalId ?? null,
+    createdBy: actor.userId,
+    createdAt: new Date(now.getTime() - place),
+    updatedBy: actor.userId,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Held by every command that adds several songs, until its transaction ends: two of them at the
+ * same moment take turns, so neither misses the songs the other is adding.
+ */
+export const lockSongList = (db: Db) => db.execute(sql`select pg_advisory_xact_lock(7203)`);
+
 export async function createSong(ctx: SongsCtx, input: CreateSongInput): Promise<SongSummary> {
   const actor = requireActor(ctx.actor, OPS.create.role);
   if (!input.confirmNotDuplicate) {
@@ -208,28 +248,7 @@ export async function createSong(ctx: SongsCtx, input: CreateSongInput): Promise
     const db = tx as unknown as Db;
     const [row] = await db
       .insert(songs)
-      .values({
-        bandId: actor.bandId,
-        title: input.title,
-        artist: input.artist ?? null,
-        normalizedTitle: normalizeStored(input.title),
-        normalizedArtist: normalizeStored(input.artist ?? ''),
-        chordUrl: input.chordUrl ?? null,
-        lyricsUrl: input.lyricsUrl ?? null,
-        youtubeUrl: input.youtubeUrl ?? null,
-        spotifyUrl: input.spotifyUrl ?? null,
-        genre: input.genre ?? null,
-        tags: input.tags,
-        preferredKey: input.preferredKey ?? null,
-        durationSeconds: input.duration ?? null,
-        notes: input.notes ?? null,
-        externalSource: input.externalSource ?? null,
-        externalId: input.externalId ?? null,
-        createdBy: actor.userId,
-        createdAt: now,
-        updatedBy: actor.userId,
-        updatedAt: now,
-      })
+      .values(newSongRow(actor, input, now))
       .returning();
     if (!row) throw new Error('song insert returned no row');
     await recordActivity(db, ctx.clock, actor, {
@@ -330,7 +349,7 @@ export async function addStarterSongbook(
   return ctx.db.transaction(async (tx) => {
     const db = tx as unknown as Db;
     // Two admins pressing the button at once must not both add the list.
-    await db.execute(sql`select pg_advisory_xact_lock(7203)`);
+    await lockSongList(db);
     const known = await loadSongKeys(db, actor.bandId);
     const fresh: CreateSongInput[] = [];
     for (const input of inputs) {
@@ -340,29 +359,9 @@ export async function addStarterSongbook(
       known.push({ id: '', title: input.title, artist: input.artist ?? null, archivedAt: null });
     }
     if (fresh.length > 0) {
-      await db.insert(songs).values(
-        fresh.map((input, index) => ({
-          bandId: actor.bandId,
-          title: input.title,
-          artist: input.artist ?? null,
-          normalizedTitle: normalizeStored(input.title),
-          normalizedArtist: normalizeStored(input.artist ?? ''),
-          chordUrl: input.chordUrl ?? null,
-          lyricsUrl: input.lyricsUrl ?? null,
-          youtubeUrl: input.youtubeUrl ?? null,
-          spotifyUrl: input.spotifyUrl ?? null,
-          genre: input.genre ?? null,
-          tags: input.tags,
-          preferredKey: input.preferredKey ?? null,
-          durationSeconds: input.duration ?? null,
-          notes: input.notes ?? null,
-          createdBy: actor.userId,
-          // A millisecond apart, so "recently added" lists them in the order of the list.
-          createdAt: new Date(now.getTime() - index),
-          updatedBy: actor.userId,
-          updatedAt: now,
-        })),
-      );
+      await db
+        .insert(songs)
+        .values(fresh.map((input, index) => newSongRow(actor, input, now, index)));
       await recordActivity(db, ctx.clock, actor, {
         verb: 'song.starter_added',
         entityType: 'band',

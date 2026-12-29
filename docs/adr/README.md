@@ -36,5 +36,6 @@ ADRs use the [MADR](https://adr.github.io/madr/) format (see [`0000-template.md`
 | [0026](0026-installable-web-app.md) | Installable web app: a manifest and our own icons, no service worker yet | accepted |
 | [0027](0027-activity-page-for-admins.md) | The activity log is shown on a page for admins, not as a feed for everyone | accepted |
 | [0028](0028-chord-shapes.md) | Chord shapes for guitar and keys: worked out from the chord's name, nothing stored, no library | accepted |
+| [0029](0029-bulk-upload-from-a-list.md) | Bulk upload: a pasted list or CSV file, reviewed in the browser, no public API and no library | accepted |
 
 New ADR: copy the template, take the next number, add a row above.

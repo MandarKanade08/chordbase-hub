@@ -16,7 +16,7 @@ export default defineConfig({
       // Domain layer gate (spec 06): lib + feature services. Integration shims are excluded.
       include: [
         'src/lib/**/*.ts',
-        'src/features/**/{service,setlist,performance,plays,stats,sheet}.ts',
+        'src/features/**/{service,setlist,performance,plays,stats,sheet,import,import-file,import-match,import-review}.ts',
         'src/config/**/*.ts',
       ],
       exclude: [

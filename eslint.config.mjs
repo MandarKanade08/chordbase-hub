@@ -13,6 +13,7 @@ const SERVICE_FILES = [
   'src/features/**/stats.ts',
   'src/features/**/sheet.ts',
   'src/features/**/online-search.ts',
+  'src/features/**/import*.ts',
   'src/features/**/ops.ts',
   'src/features/**/schema.ts',
 ];

@@ -7,6 +7,7 @@ A small shared workspace for a band: **find** songs (including online search via
 ## Highlights (MVP)
 
 - One shared **Songbook** with duplicate detection, search and filters; every song shows how often it was played
+- **Bulk upload** of songs from a pasted list or a CSV file, reviewed before anything is added
 - **Chord sheets** typed or pasted into the app (plain text or ChordPro), medleys included, with a full-screen play view that scrolls by itself, transposes, shows chord shapes for guitar and keys, wraps lines on a phone and can finish with the song
 - **Chords and lyrics links** on every song, one-tap searches for them, and **quick add** by pasting an Ultimate Guitar link
 - **Online song search** (MusicBrainz) while adding songs: Songbook matches first, then online results, or add manually

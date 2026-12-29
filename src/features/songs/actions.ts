@@ -9,6 +9,7 @@ import { fail, ok, toResult, type ActionResult } from '@/lib/result';
 import { getEnv } from '@/config/env';
 import { resolveProvider } from '@/lib/metadata/resolve';
 import { searchSongMetadata, type OnlineSearchResult } from './online-search';
+import { checkImport, importSongs, type ImportResult, type ImportVerdict } from './import';
 import { saveSongSheet } from './sheet';
 import {
   addStarterSongbook,
@@ -21,7 +22,9 @@ import {
   type DuplicateMatch,
 } from './service';
 import {
+  checkImportInputSchema,
   createSongInputSchema,
+  importSongsInputSchema,
   listSongsInputSchema,
   onlineSearchInputSchema,
   songbookSearchInputSchema,
@@ -176,4 +179,31 @@ export async function searchOnlineAction(q: string): Promise<ActionResult<Online
       parsed.data,
     );
   }, onError);
+}
+
+// ---- Bulk upload (FR-20) -----------------------------------------------------------------------
+// Called from the review screen. The argument is whatever the browser sent: `unknown` until parsed.
+
+export async function checkImportAction(input: unknown): Promise<ActionResult<ImportVerdict[]>> {
+  const parsed = checkImportInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'Check your list.');
+  }
+  return toResult(async () => checkImport(await getServiceCtx(), parsed.data), onError);
+}
+
+export async function importSongsAction(input: unknown): Promise<ActionResult<ImportResult>> {
+  const parsed = importSongsInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'Check your list.');
+  }
+  const result = await toResult(
+    async () => importSongs(await getServiceCtx(), parsed.data),
+    onError,
+  );
+  if (result.ok && result.data.added.length > 0) {
+    revalidatePath('/songs');
+    revalidatePath('/home');
+  }
+  return result;
 }

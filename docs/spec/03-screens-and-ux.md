@@ -6,8 +6,8 @@ Status: Draft v0.3. Behaviour per screen, mapped to requirements. Visuals follow
 
 | Viewport | Pattern |
 |---|---|
-| Mobile (< 768 px) | Bottom bar, 3 items: **Home · Songbook · Events**. Playlists/members/profile/help (and, for admins, activity and settings) in a top-right avatar menu. A round **+** button docked at the end of the bottom bar (so it never covers the controls at the right edge of list rows) opens: *Add a song · Create an event*. |
-| Desktop (≥ 768 px) | Left sidebar with the same 3 items + secondary (Playlists, Members, Profile, Help; Activity and Band settings for admin). **+ New** button in the header with the same two actions. |
+| Mobile (< 768 px) | Bottom bar, 3 items: **Home · Songbook · Events**. Playlists/members/profile/help (and, for admins, activity and settings) in a top-right avatar menu. A round **+** button docked at the end of the bottom bar (so it never covers the controls at the right edge of list rows) opens: *Add a song · Upload many songs · Create an event*. |
+| Desktop (≥ 768 px) | Left sidebar with the same 3 items + secondary (Playlists, Members, Profile, Help; Activity and Band settings for admin). **+ New** button in the header with the same actions. |
 
 Global rules: always show the band name; always provide a way to reach the next event (Home card, and a "Next: Friday Jam" chip in the header on desktop); every action shows success/error feedback within 1 s; dark and light themes (follows system).
 
@@ -23,6 +23,7 @@ Global rules: always show the band name; always provide a way to reach the next 
 | `/` → `/home` | Home | FR-10 | Member |
 | `/songs` | Songbook list | FR-03 | Member |
 | `/songs/new` | Add song: quick add from a chords link, unified search + form (also a sheet from `+`) | FR-03, FR-14 | Member |
+| `/songs/bulk` | Bulk upload: paste a list or choose a CSV file, then review | FR-20 | Member |
 | `/songs/[id]` | Song detail + history | FR-03, FR-09 | Member |
 | `/songs/[id]/sheet` | Chord sheet, play view: no navigation, auto-scroll | FR-18 | Member |
 | `/songs/[id]/sheet/edit` | Chord sheet editor with live preview | FR-18 | Member |
@@ -60,6 +61,12 @@ One search box at the top, three result groups below it:
 3. **Add manually** — always visible; uses the typed text as the title.
 
 Below the groups: the song form (title required; "More details": artist, chords/lyrics/YouTube/Spotify links, genre, tags, preferred key, length, notes). An online result shows its length when the catalogue knows it, and choosing it prefills the length. The duplicate prompt (BR-03.1: *Use existing* / *Add anyway*) appears on Save if a likely duplicate exists. If online search cannot be answered: an inline message says that it is not working and **why** in one sentence, then that the song can still be added manually, and under it the technical code of the failure in small type (BR-14.8); nothing else changes. Nothing is saved until the member confirms.
+
+### Bulk upload (`/songs/bulk`)
+Reached from **Bulk upload** beside *Add song* in the Songbook and from **+**. Three steps on one page:
+1. **List.** One text box, *Review songs* (primary) and *Choose CSV file*, which fills the box. Below: *How to write the list* with rules, an example, the table of columns, *Download template* and *Copy headings*. A list left in this tab is offered at the top (*Continue / Discard*). A problem with the list is said under the box; the text stays.
+2. **Review.** The number of songs found, notes about the list, filters with counts (only those that have songs), *Select all*, *Select all except duplicates*, *Remove duplicates from list* (with *Put back*). A row has its tick, title, status as dot and word, all values in up to two lines, the reason below, and buttons to edit (opens in place, the cursor in the first wrong value) and to take it out of the list. Links to songs open in a new tab. A bar at the bottom, above the phone's navigation, says how many are selected and holds *Add n songs* and *Start over* (asks first).
+3. **Done.** How many were added, what was left out and why; *Open Songbook*, *Review the n not added*, *Upload another list* (asks first while songs are left).
 
 ### Song detail (`/songs/[id]`)
 Header (title, artist), link buttons (Chords / Lyrics / YouTube / Spotify; without a chords link, **Find chords** searches the band's chord site for the song name, a second link narrows the search by the first-named artist, and a one-field form saves the address found; **Find lyrics** and its form work the same way with a web search, BR-03.8 to BR-03.11), stats strip (preferred key, times played, last played, added by), notes, further facts (length, genre, tags, previous keys, longest gap), history list (event, date, actual key, notes), "Add to event…" action, Edit, Archive (admin).

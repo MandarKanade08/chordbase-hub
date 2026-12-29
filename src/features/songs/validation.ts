@@ -4,6 +4,7 @@ import { DURATION_MAX_SECONDS, parseDuration } from '@/lib/music/duration';
 import { isValidKey } from '@/lib/music/key';
 import { SHEET_MAX_LENGTH, normalizeSheet } from '@/lib/music/sheet';
 import { blankToUndefined, optionalText } from '@/lib/zod-helpers';
+import { IMPORT_FIELDS, IMPORT_LIMITS, type ImportField } from './import-file';
 
 export function isHttpUrl(value: string): boolean {
   // "https:example.com" parses as a URL but is not an address a browser opens as one.
@@ -189,3 +190,46 @@ export const onlineSearchInputSchema = z.object({
 export const songbookSearchInputSchema = z.object({
   q: z.string().trim().min(1).max(100),
 });
+
+// ---- Bulk upload (FR-20) ---------------------------------------------------------------------
+
+/**
+ * The shape of an uploaded list. The values of a song are only required to be text here: each song
+ * is then checked with `createSongInputSchema`, so one bad value is an error on its row and not on
+ * the whole list. Anything else that is sent along is dropped.
+ */
+const importValuesSchema = z.object(
+  Object.fromEntries(IMPORT_FIELDS.map((field) => [field, z.string().optional()])) as Record<
+    ImportField,
+    z.ZodOptional<z.ZodString>
+  >,
+);
+/** The browser's own number for a row, to match answers to rows. */
+const rowNumber = z.number().int().min(0).max(1_000_000);
+const uniqueRows = (rows: { row: number }[]) =>
+  new Set(rows.map((r) => r.row)).size === rows.length;
+
+const importList = <T extends { row: z.ZodNumber }>(shape: T) =>
+  z.object({
+    songs: z
+      .array(z.object(shape))
+      .min(1, 'Choose at least one song.')
+      .max(IMPORT_LIMITS.rows, `Upload at most ${IMPORT_LIMITS.rows} songs at a time.`),
+  });
+
+export const checkImportInputSchema = importList({
+  row: rowNumber,
+  values: importValuesSchema,
+}).refine((list) => uniqueRows(list.songs), 'Every row needs its own number.');
+
+export const importSongsInputSchema = importList({
+  row: rowNumber,
+  values: importValuesSchema,
+  /** Songs of the Songbook the member was shown beside this row when they chose to add it anyway. */
+  seen: z.array(z.string().uuid()).max(IMPORT_LIMITS.matches),
+  /** The member was shown that this song is in the list more than once, and wants both. */
+  repeatOk: z.boolean(),
+}).refine((list) => uniqueRows(list.songs), 'Every row needs its own number.');
+
+export type CheckImportInput = z.infer<typeof checkImportInputSchema>;
+export type ImportSongsInput = z.infer<typeof importSongsInputSchema>;

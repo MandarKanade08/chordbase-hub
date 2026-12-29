@@ -8,6 +8,7 @@ export const NAV_ITEMS = [
 /** Quick actions behind the "+" button (spec 03). */
 export const ADD_ACTIONS = [
   { href: '/songs/new', label: 'Add a song' },
+  { href: '/songs/bulk', label: 'Upload many songs' },
   { href: '/events/new', label: 'Create an event' },
 ] as const;
 
